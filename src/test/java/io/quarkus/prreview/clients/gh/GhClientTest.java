@@ -56,7 +56,14 @@ public class GhClientTest {
         assertTrue(draft.draft());
         assertFalse(draft.diff().isEmpty());
         List<String> log = Files.readAllLines(FakeGh.CALLS_LOG);
-        assertEquals("pr view 121 --json number,title,url,state,isDraft -R quarkusio/quarkus", log.get(log.size() - 2));
+        assertEquals("pr view 121 --json number,title,url,state,isDraft,labels -R quarkusio/quarkus", log.get(log.size() - 2));
+    }
+
+    @Test
+    void aPrWithoutLabelsHasNone() {
+        PullRequest pr = client.withDiff(client.metadata(121));
+
+        assertEquals(List.of(), pr.labels());
     }
 
     @Test

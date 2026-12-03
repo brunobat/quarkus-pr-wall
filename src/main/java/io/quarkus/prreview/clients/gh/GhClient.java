@@ -66,17 +66,20 @@ public class GhClient {
         this.mapper = mapper;
     }
 
-    /** Fetches the PR's metadata: number, title, URL, state and draft flag, with an empty diff. */
+    /** Fetches the PR's metadata: number, title, URL, state, draft flag and label names, with an empty diff. */
     public PullRequest metadata(int pr) {
-        String json = run(List.of("pr", "view", Integer.toString(pr), "--json", "number,title,url,state,isDraft"));
+        String json = run(
+                List.of("pr", "view", Integer.toString(pr), "--json", "number,title,url,state,isDraft,labels"));
         View view;
         try {
             view = mapper.readValue(json, View.class);
         } catch (JacksonException e) {
             throw new GhException("unexpected output from gh pr view " + pr + ": " + e.getOriginalMessage(), e);
         }
+        List<String> labels = view.labels() == null ? List.of()
+                : view.labels().stream().filter(label -> label != null && label.name() != null).map(Label::name).toList();
         return new PullRequest(view.number(), view.title(), view.url(), view.state(), Boolean.TRUE.equals(view.isDraft()),
-                "");
+                "", labels);
     }
 
     /**
@@ -91,10 +94,14 @@ public class GhClient {
             throw new GhException(e.getMessage(), metadata, e);
         }
         return new PullRequest(metadata.number(), metadata.title(), metadata.url(), metadata.state(), metadata.draft(),
-                diff);
+                diff, metadata.labels());
     }
 
-    private record View(int number, String title, String url, String state, @JsonProperty("isDraft") Boolean isDraft) {
+    private record View(int number, String title, String url, String state, @JsonProperty("isDraft") Boolean isDraft,
+            List<Label> labels) {
+    }
+
+    private record Label(String name) {
     }
 
     /**
