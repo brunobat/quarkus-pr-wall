@@ -161,8 +161,8 @@ class RenderingTest {
         int run = report.indexOf("\n## Run\n");
         assertTrue(0 < classification && classification < summary && summary < files && files < run, report);
         // Each choice question has its own table listing every option.
-        String assertTable = report.substring(report.indexOf("\n### assert\n"));
-        String reachTable = report.substring(report.indexOf("\n### reach\n"), report.indexOf("\n### assert\n"));
+        String assertTable = report.substring(report.indexOf("\n#### assert\n"));
+        String reachTable = report.substring(report.indexOf("\n#### reach\n"), report.indexOf("\n#### assert\n"));
         TestAdequacyService.REACH.options().keySet().forEach(
                 option -> assertTrue(reachTable.contains("| `" + option + "` |"), "reach " + option));
         TestAdequacyService.ASSERTS.options().keySet().forEach(
@@ -213,7 +213,7 @@ class RenderingTest {
         // Only the renderer's own sections are headings.
         assertEquals(List.of("# PR #57720: Fix | pipes ## Injected | a | b |", "## Size (GitHub)", "## CI checks (GitHub)",
                 "## Provenance (GitHub)",
-                "## Classification", "### reach", "### assert",
+                "## Classification", "### test adequacy", "#### reach", "#### assert",
                 "## Summary", "## Changed files", "## Facts sent to jev", "## Run"),
                 report.lines().filter(l -> l.startsWith("#")).toList());
         // Every table row has exactly its columns: a '|' from text is escaped.

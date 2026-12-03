@@ -163,7 +163,9 @@ class ReviewSinglePrTest {
                 markdown);
         assertTrue(markdown.contains("| observable-behaviour | " + BlastRadiusService.OBSERVABLE_BEHAVIOUR.text()
                 + " | 0.71 |"), markdown);
-        assertTrue(markdown.contains("\n### radius\n"), markdown);
+        // Each check has its own heading, with its choice questions under it.
+        assertEquals(List.of("### blast radius", "#### radius", "### test adequacy", "#### reach", "#### assert"),
+                markdown.lines().filter(l -> l.startsWith("###")).toList());
         try (var files = Files.list(out)) {
             assertEquals(List.of(report), files.toList(), "no temporary file is left");
         }

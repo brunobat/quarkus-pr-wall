@@ -243,8 +243,9 @@ Report: reports/review-57715.md
 2. **Size (GitHub)**, **CI checks (GitHub)** and **Provenance (GitHub)**: the same facts as the terminal, with each
    check linked to its run, each failing test linked to its Develocity history, the job's build scan when there is
    one, and the time GitHub was read for who wrote the PR;
-3. **Classification**: each yes/no question with its text and probability, then each choice question with
-   `jev`'s chosen option and every option's description and probability, all **unrounded**;
+3. **Classification**: one sub-heading per check (`blast radius`, `test adequacy`), each with its yes/no questions'
+   texts and probabilities, then each of its choice questions with `jev`'s chosen option and every option's
+   description and probability, all **unrounded**;
 4. **Summary**: the prose and where it came from, `Claude (<model>)` or `fallback template`;
 5. **Changed files**: each path and its change kind (context only);
 6. **Facts sent to jev**: the facts block exactly as sent, in a fenced code block;

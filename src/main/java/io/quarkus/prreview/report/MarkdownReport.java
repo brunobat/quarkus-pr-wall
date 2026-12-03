@@ -186,6 +186,7 @@ public final class MarkdownReport {
     private static void appendClassified(StringBuilder md, Classification classification, Summary summary) {
         md.append("## Classification\n");
         for (CheckResult check : classification.checks()) {
+            md.append("\n### ").append(inline(TerminalRenderer.checkName(check.checkId()))).append("\n");
             appendYesNo(md, check);
             for (QuestionResult question : check.questions()) {
                 if (question.answer() instanceof QuestionResult.Choice choice) {
@@ -282,7 +283,7 @@ public final class MarkdownReport {
     }
 
     private static void appendChoice(StringBuilder md, QuestionResult question, QuestionResult.Choice choice) {
-        md.append("\n### ").append(inline(question.label())).append("\n\n")
+        md.append("\n#### ").append(inline(question.label())).append("\n\n")
                 .append("Question: ").append(inline(question.text())).append("\n\n")
                 .append("jev's choice: ").append(code(choice.value())).append("\n\n")
                 .append("| Option | Description | Probability |\n|---|---|---|\n");

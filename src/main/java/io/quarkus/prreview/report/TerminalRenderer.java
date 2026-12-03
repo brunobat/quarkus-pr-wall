@@ -187,7 +187,7 @@ public final class TerminalRenderer {
     }
 
     /** A check's id as people read it: {@code test-adequacy} is {@code test adequacy}. */
-    private static String checkName(String checkId) {
+    static String checkName(String checkId) {
         return checkId.replace('-', ' ');
     }
 }
