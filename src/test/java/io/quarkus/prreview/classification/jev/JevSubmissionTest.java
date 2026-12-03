@@ -88,6 +88,22 @@ class JevSubmissionTest {
     }
 
     @Test
+    void theFactsSitBetweenTheFileListAndTheDiffWithOnlyAreaLabels() {
+        PullRequest labelled = new PullRequest(7, "Secret title", "https://example/pull/7", "OPEN", false, MIXED_DIFF,
+                List.of("area/core", "triage/backport?", "release/breaking-change"));
+        PrContext pr = new PrContext(labelled, DiffFiles.parse(MIXED_DIFF));
+
+        String input = JevSubmission.input(pr, CONTEXT);
+
+        String block = pr.facts().text();
+        assertTrue(input.contains("(modified)\n\n" + block + "\n\nUnified diff:\n"), input);
+        assertEquals(1, count(input, "Facts (computed"), input);
+        assertTrue(block.endsWith("Area labels: area/core"), block);
+        assertFalse(input.contains("release/"), input);
+        assertFalse(input.contains("triage/"), input);
+    }
+
+    @Test
     void sameFourQuestionsWhateverTheDiffContains() {
         for (String diff : List.of(MIXED_DIFF, TESTS_ONLY_DIFF, DOCS_ONLY_DIFF)) {
             DecisionRequest request = JevSubmission.of(pr(diff), CONTEXT, List.of(new TestAdequacyService())).toDecisionRequest();

@@ -45,14 +45,16 @@ public final class JevSubmission {
     }
 
     /**
-     * The shared input: the project context, then the changed-file list and the raw unified diff, each file
-     * appearing once in each. The PR title, body and linked issues are deliberately not sent.
+     * The shared input: the project context, the changed-file list, the facts computed from the files and the
+     * {@code area/*} labels, then the raw unified diff; each file appears once in the list and once in the diff. The
+     * PR title, body, linked issues and every other label are deliberately not sent.
      */
     static String input(PrContext pr, ProjectContext context) {
         StringBuilder text = new StringBuilder(context.text()).append("\n\nChanged files:\n");
         for (ChangedFile file : pr.changedFiles()) {
             text.append(file.listLine()).append("\n");
         }
+        text.append("\n").append(pr.facts().text()).append("\n");
         text.append("\nUnified diff:\n").append(pr.pullRequest().diff());
         return text.toString();
     }
