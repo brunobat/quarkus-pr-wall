@@ -24,7 +24,8 @@ README's top section lists the planned classifications and decisions.
 - Operational limits (the submission size and the timeouts) are declared once, in `ReviewConfig` or
   `application.yml`, with their purpose stated. Never repeat them as literals in code.
 - Authorship provenance (`classification/provenance`) is reported and never read by a decision, nor sent to `jev`
-  or Claude.
+  or Claude. Of everything read from GitHub, only the PR's `area/*` labels reach `jev` (in the facts block), and
+  nothing reaches Claude.
 
 ### Asking `jev`
 
@@ -35,11 +36,13 @@ README's top section lists the planned classifications and decisions.
   measure, its own option says so (`no-runtime-change`, `nothing-executed`, ...). Never use a combined "not
   applicable", and don't repeat in one question a fact another question already asks.
 - The input starts with the project context (`JEV_PROJECT_CONTEXT`, default
-  `src/main/resources/project-context/quarkusio-quarkus.txt`), then the changed-file list and the diff. The PR
-  title and body are never sent.
-- `TestAdequacyServiceTest` pins only the questions asked and their option ids, never the wording, so wording can be
-  tried against `jev` freely; judge it with the live run (`JevClientLiveTest`). Renaming or removing an option id is
-  a deliberate change: update that test, the `jev` stub and the README's question table together.
+  `src/main/resources/project-context/quarkusio-quarkus.txt`), then the changed-file list, the facts block
+  (`triage/facts`: module and kind from each path, markers, `area/*` labels; computed the same way every time, no
+  judgement), and the diff. The PR title, body and every other label are never sent.
+- `TestAdequacyServiceTest` and `BlastRadiusServiceTest` pin only the questions asked and their option ids, never
+  the wording, so wording can be tried against `jev` freely; judge it with the live run (`JevClientLiveTest`).
+  Renaming or removing an option id is a deliberate change: update that test, the `jev` stub and the README's
+  question table together.
 
 ### Package layout
 
