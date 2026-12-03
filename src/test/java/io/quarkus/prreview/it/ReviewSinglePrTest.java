@@ -150,6 +150,12 @@ class ReviewSinglePrTest {
                 """)), body);
         assertFalse(body.contains("release/"), body);
         assertFalse(body.contains("triage/"), body);
+        // Claude gets the answers and the changed files only: no facts and no label.
+        String claudeBody = claude.posts().getFirst().getBodyAsString();
+        assertFalse(claudeBody.contains("Facts (computed"), claudeBody);
+        for (String label : List.of("area/", "release/", "triage/")) {
+            assertFalse(claudeBody.contains(label), claudeBody);
+        }
         assertTrue(markdown.contains("- Project context: classpath:project-context/quarkusio-quarkus.txt ("
                 + context.length() + " characters)\n"), markdown);
         assertTrue(markdown.contains("- jev tokens: 1234 input, 56 output"), markdown);
