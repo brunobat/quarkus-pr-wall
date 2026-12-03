@@ -1,8 +1,8 @@
 # quarkus-pr-wall
 
 > **Status: proof of concept, work in progress.** This is an incomplete experiment, not a supported tool.
-> It implements **one** classification (test adequacy) for the **triage** stage, and it takes **no
-> decisions** yet. The classifications and decisions listed below are the plan, not features. Expect the
+> It implements **two** classifications (test adequacy and blast radius) for the **triage** stage, and it
+> takes **no decisions** yet. The classifications and decisions listed below are the plan, not features. Expect the
 > questions, the output and the code layout to change.
 
 ## Where this is going
@@ -27,8 +27,7 @@ labels, approves or merges.
 | Change area | triage | Which part of Quarkus the diff changes: core runtime, extension, SPI, build/CI, dev tools, integration tests, docs | planned |
 | Change kind | triage | What the diff actually does, whatever the title says: bug fix, feature, refactor, docs, test-only, build/CI, dependency upgrade, revert | planned |
 | Change size | triage | Semantic size, from trivial or mechanical to large and intricate | planned |
-| Blast radius | triage | From isolated to foundational (core, build, security, BOM) | planned |
-| API exposure | triage | How public the touched surface is: internal, extension SPI, public API, configuration | planned |
+| **Blast radius** | triage | What the PR changes for the code's consumers (other modules and extensions, external extensions, users' applications), and how far among them it reaches. One yes/no question per kind of surface: Java API, what other extensions build on (SPI), configuration, what Quarkus does for an unchanged application, the classpath, tooling. One choice for the radius: `none`, `one-extension`, `several-extensions`, `every-application`, `undetermined`. Whether a change breaks anyone is not asked here. | built, being evaluated |
 | Breaking change | triage | Does the diff break existing callers? What kind of break? Does it carry a migration note or a deprecation? | planned |
 | Test weakening | triage | Does the PR remove, disable or loosen existing tests or assertions? | planned |
 | Missing docs | triage | Does a user-visible change (configuration, behaviour, API) come without documentation? | planned |
@@ -56,10 +55,10 @@ calibrated on collected data rather than guessed.
 
 | Decision | What it tells a maintainer | Classifications it would read |
 |---|---|---|
-| **Review priority** | skim, read through, or read closely | change size, blast radius, API exposure, breaking change |
+| **Review priority** | skim, read through, or read closely | change size, blast radius, breaking change |
 | **Ranking a list of PRs** | which open PRs to look at first | review priority across PRs |
 | **Ask for tests** | runtime behaviour changes but the PR adds no tests, or its tests don't execute or assert the change | test adequacy, test weakening |
-| **Ask for docs or a migration note** | a user-visible or breaking change lacks documentation or a migration path | missing docs, breaking change, API exposure |
+| **Ask for docs or a migration note** | a user-visible or breaking change lacks documentation or a migration path | missing docs, breaking change, blast radius |
 | **Severity per concern** | blocker, needs attention, FYI, or nothing to say (the default) | each concern's classification and how confident `jev` is |
 | **Who else should look** | route to security, messaging, persistence or native-image reviewers | domain, blast radius |
 | **Run deep analysis** | spend the more expensive per-file analysis only on PRs triage flags | any triage classification |
@@ -80,9 +79,9 @@ calibrated on collected data rather than guessed.
 
 ## What it does today
 
-A **read-only** command-line tool that classifies Quarkus pull requests for **test adequacy**. It is the triage
-stage: for each PR it asks TypeSafe `jev` four PR-level questions in a single submission and reports `jev`'s
-probabilities **exactly as returned**. Claude then writes a short prose summary of those answers. Next to
+A **read-only** command-line tool that classifies Quarkus pull requests for **test adequacy** and **blast
+radius**. It is the triage stage: for each PR it asks TypeSafe `jev` eleven PR-level questions in a single
+submission and reports `jev`'s probabilities **exactly as returned**. Claude then writes a short prose summary of those answers. Next to
 `jev`'s answers it shows facts read from GitHub: the PR's size, the CI checks on its head commit, with the
 failing tests quarkus-bot reported, and who wrote the PR (see [Facts from GitHub](#facts-from-github)).
 
@@ -122,18 +121,53 @@ review <pr>... [--output-dir <dir>]
 
 ## What `jev` is asked
 
-One submission per PR carries a **project context**, then the PR's changed-file list and its unified diff (not its
-title or body), plus every question.
+One submission per PR carries a **project context**, then the PR's changed-file list, the **facts** computed from
+it and from the PR's `area/*` labels, and its unified diff (not its title or body), plus every question of every
+check, in check-id order: blast radius, then test adequacy.
 
 **Project context.** Fixed prose that tells `jev` what the repository is (Quarkus, a Java framework built with
-Maven) and its layout: where shipped runtime code, build-time code and dependency versions live, that tests are
-under `src/test/`, and that `integration-tests/` and `test-framework/` hold test-only modules and test
-infrastructure rather than tests. It is the same for every PR and names no answer. The bundled file is
+Maven) and who uses its code, then each part of its layout once: what each kind of shipped module gives its
+consumers (Java API, build items and SPI, configuration, dependency versions, tooling) and how far a change to it
+reaches, that tests are under `src/test/`, and that `integration-tests/` and `test-framework/` hold test-only
+modules and test infrastructure rather than tests. It is the same for every PR and names no answer. The bundled file is
 [`project-context/quarkusio-quarkus.txt`](src/main/resources/project-context/quarkusio-quarkus.txt);
 `JEV_PROJECT_CONTEXT` points at another one, for example when `GH_REPO` names a different repository. It counts
 toward the submission size.
 
-**Questions.** Each asks about one thing:
+**Facts.** Computed by the tool from the changed paths and labels, the same way every time, with no judgement:
+the shipped modules touched and their kind (from the path: `extensions/<name>/runtime`, `deployment`, `spi`, ...,
+`core/<m>`, `bom/<m>`, `devtools/<m>`, ...), what else is touched (tests, integration tests, docs, CI, repository
+build), the extensions touched, file-name markers such as `*BuildItem.java` or `*Config*.java`, and the PR's
+`area/*` labels. No other label is sent. For example:
+
+```
+Facts (computed from the changed-file list and the PR's labels):
+Shipped modules touched:
+  extensions/vertx-http/runtime (runtime)
+Not shipped: tests 1, docs 1
+Extensions touched in shipped code: 1 (vertx-http)
+Surface markers: *Config*.java 1
+Area labels: area/vertx
+```
+
+**Blast radius questions.** Each asks whether a surface *changes* (added, altered, removed or deprecated), never
+whether it breaks:
+
+| Label | Kind | Question | Options |
+|---|---|---|---|
+| `api` | yes/no | Does this PR change the Java API that Quarkus applications use? | |
+| `spi` | yes/no | Does this PR change what other extensions build on? | |
+| `config` | yes/no | Does this PR change the configuration properties users set? | |
+| `observable-behaviour` | yes/no | Does this PR change what Quarkus does for an application whose own code and configuration stay the same? | |
+| `dependencies` | yes/no | Does this PR change what ends up on the classpath of Quarkus applications or extensions? | |
+| `tooling` | yes/no | Does this PR change how users build, develop or package their applications? | |
+| `radius` | choice | Which Quarkus consumers can receive what this PR changes? A condition such as native-only or opt-in does not lower the level. | `none`, `one-extension`, `several-extensions`, `every-application`, `undetermined` |
+
+A PR can be yes to several kinds. A changed default is yes to both `config` and `observable-behaviour`; a plain
+dependency bump is yes to `dependencies` only. `observable-behaviour` is not test adequacy's `behaviour`: an
+internal refactor is yes there and no here.
+
+**Test adequacy questions.** Each asks about one thing:
 
 | Label | Kind | Question | Options |
 |---|---|---|---|
@@ -147,7 +181,7 @@ For a choice, `jev` picks one option and gives a probability for each. Every opt
 when the PR changes no runtime code, `assert: nothing-executed` when there is nothing to assert. A PR that
 changes no tests reads `reach: none`; that it changes no tests is `tests-changed`'s answer.
 
-The four answers are independent and are **never combined** into a single label. `jev` may give a combination
+The answers are independent and are **never combined** into a single label, within a check or across checks. `jev` may give a combination
 that looks inconsistent, such as a low `tests-changed` with `reach: all`; it is shown as returned.
 
 Every changed file is sent, test files included; no path rule filters or short-circuits anything.
@@ -160,15 +194,16 @@ could not be read and the message; its stack trace is logged only at debug level
 `QUARKUS_LOG_CATEGORY__IO_QUARKUS_PRREVIEW__LEVEL=DEBUG` turns on.
 
 ```
-PR #57088 - test adequacy
-  behaviour 0.96  tests-changed 0.11  reach: none 0.96  assert: nothing-executed 0.91
+PR #57088 - blast radius, test adequacy
+  blast radius: api 0.03  spi 0.02  config 0.05  observable-behaviour 0.84  dependencies 0.02  tooling 0.03  radius: one-extension 0.71
+  test adequacy: behaviour 0.96  tests-changed 0.11  reach: none 0.96  assert: nothing-executed 0.91
 Summary (Claude): jev judged it very likely that this PR changes runtime behaviour and unlikely that it adds or modifies tests, so it chose none for reach and nothing-executed for assert.
 Size: 3 files changed, +40 -12
 CI: all 67 passed, skipped or neutral
 Author: some-member (team) · AI: none declared
 Report: reports/review-57088.md
 
-PR #57715 - test adequacy
+PR #57715 - blast radius, test adequacy
   not classified: jev: {"error": {"type": "max_tokens_exceeded", ...}}
 Size: 12 files changed, +310 -95
 CI: 2 of 67 not passed
@@ -191,12 +226,14 @@ Report: reports/review-57715.md
   parenthesis counts the drafts and the PRs waiting for approval among the others, and is left out when both are
   zero. The duration runs from the start of the command (after its arguments are read), so it includes the bulk
   reads from GitHub but not the JVM's startup. A setup or usage error stops before any PR, with no summary.
-- A draft PR's line carries its state, e.g. `PR #57720 - test adequacy · State: OPEN (draft)`; other PR lines
-  are as above.
+- A draft PR's line carries its state, e.g. `PR #57720 - blast radius, test adequacy · State: OPEN (draft)`;
+  other PR lines are as above.
+- Each check's answers are on a line of their own, starting with the check's name.
 - Probabilities are rounded to 2 decimals in the terminal, for display only.
 - `Summary (fallback template): …` replaces the Claude summary when there is no key, the call fails, it takes
   longer than `ANTHROPIC_TIMEOUT`, or the text is blank. The template lists every answer, e.g.
-  `jev classification: behaviour 0.96; tests-changed 0.11; reach none 0.96; assert nothing-executed 0.91.`
+  `jev classification: api 0.03; spi 0.02; ...; radius one-extension 0.71; behaviour 0.96; tests-changed 0.11;
+  reach none 0.96; assert nothing-executed 0.91.`
 
 **The report** (`review-<pr>.md`) has, in order:
 1. the title, link and state, e.g. `Link: <url> · State: OPEN · CI on commit ba9690a`: ` (draft)` follows a
@@ -210,19 +247,24 @@ Report: reports/review-57715.md
    `jev`'s chosen option and every option's description and probability, all **unrounded**;
 4. **Summary**: the prose and where it came from, `Claude (<model>)` or `fallback template`;
 5. **Changed files**: each path and its change kind (context only);
-6. **Run**: the `jev` model, the submission's estimated tokens plus the 1,000 kept for the answer, checked
+6. **Facts sent to jev**: the facts block exactly as sent, in a fenced code block;
+7. **Run**: the `jev` model, the submission's estimated tokens plus the 1,000 kept for the answer, checked
    against the limit, and its size in characters, the project context used and its size,
    `jev`'s token usage, the summary source, and the
    Claude submission: the characters of the system and user messages sent (or "not sent") and Claude's reported
    token usage.
 
 Text from GitHub, `jev` or Claude cannot change the report's structure: it never starts a line, stays on one
-line, is escaped in tables, and cannot open HTML.
+line, is escaped in tables, and cannot open HTML. The facts block is the one exception to "never starts a line": it
+is shown line by line inside a fence longer than any run of backticks in it, so nothing in it can close the fence.
 
 ## Facts from GitHub
 
 Three facts are read from GitHub for every PR, whatever `jev` answered. They are shown **as GitHub returned them**:
-nothing is concluded from them, and they are **never sent to `jev` or Claude**.
+nothing is concluded from them, and they are **never sent to `jev` or Claude**. The PR's labels are read too, in
+the same `gh pr view` call as its title; they are the one thing from GitHub that reaches `jev`, and only the
+`area/*` ones, in the facts block. `release/*`, `triage/*` and every other label are never sent to `jev` or
+Claude, and Claude never gets the facts block.
 
 - **Size:** changed files, additions and deletions, as GitHub counts them. It is read even when GitHub refuses
   the diff (more than 300 files).
