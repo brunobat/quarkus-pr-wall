@@ -136,9 +136,9 @@ toward the submission size.
 
 **Facts.** Computed by the tool from the changed paths and labels, the same way every time, with no judgement:
 the shipped modules touched and their kind (from the path: `extensions/<name>/runtime`, `deployment`, `spi`, ...,
-`core/<m>`, `bom/<m>`, `devtools/<m>`, ...), what else is touched (tests, integration tests, docs, CI, repository
-build), the extensions touched, file-name markers such as `*BuildItem.java` or `*Config*.java`, and the PR's
-`area/*` labels. No other label is sent. For example:
+`core/<m>`, `bom/<m>`, `devtools/<m>`, ...), what else is touched (tests, integration tests, docs, CI,
+repository build, and other files outside the shipped modules), the extensions touched, file-name markers such as
+`*BuildItem.java` or `*Config*.java`, and the PR's `area/*` labels. No other label is sent. For example:
 
 ```
 Facts (computed from the changed-file list and the PR's labels):
