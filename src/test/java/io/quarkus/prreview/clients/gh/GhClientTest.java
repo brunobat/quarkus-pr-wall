@@ -45,6 +45,7 @@ public class GhClientTest {
         assertEquals("Fix the frobnicator", pr.title());
         assertEquals("https://github.com/quarkusio/quarkus/pull/101", pr.url());
         assertEquals("OPEN", pr.state());
+        assertEquals(List.of("area/core"), pr.labels());
         assertTrue(pr.diff().startsWith("diff --git a/core/runtime/src/main/java/io/quarkus/Foo.java"), pr.diff());
     }
 
