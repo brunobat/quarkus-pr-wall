@@ -65,7 +65,7 @@ class ReviewListTest {
 
         assertEquals(0, result.exitCode(), result.getOutput());
         List<String> stdout = result.getOutputStream();
-        assertEquals(List.of("PR #101 - blast radius, test adequacy", "PR #102 - blast radius, test adequacy", "PR #104 - blast radius, test adequacy"),
+        assertEquals(List.of("PR #101 - blast radius - kind, blast radius - reach, test adequacy", "PR #102 - blast radius - kind, blast radius - reach, test adequacy", "PR #104 - blast radius - kind, blast radius - reach, test adequacy"),
                 stdout.stream().filter(l -> l.startsWith("PR #")).toList(), result.getOutput());
         String middle = block(stdout, 102);
         assertTrue(middle.contains("  not classified: jev: "), middle);
@@ -87,7 +87,7 @@ class ReviewListTest {
                 .contains("## CI checks (GitHub)\n\n5 of 9 not passed.\n"));
         // A blank line between blocks. Log lines are captured with stdout here, so they are left out.
         List<String> results = stdout.stream().filter(l -> !l.matches("^\\d{4}-\\d\\d-\\d\\d .*")).toList();
-        int second = results.indexOf("PR #102 - blast radius, test adequacy");
+        int second = results.indexOf("PR #102 - blast radius - kind, blast radius - reach, test adequacy");
         assertEquals("", results.get(second - 1), result.getOutput());
 
         String report102 = Files.readString(out.resolve("review-102.md"));
@@ -195,7 +195,7 @@ class ReviewListTest {
 
         assertEquals(0, result.exitCode(), result.getOutput());
         List<String> stdout = result.getOutputStream();
-        assertEquals("PR #160 - blast radius, test adequacy\n"
+        assertEquals("PR #160 - blast radius - kind, blast radius - reach, test adequacy\n"
                 + "  failed: unexpected error: NullPointerException: Cannot invoke \"io.quarkus.prreview.clients.gh.model"
                 + ".GhCheck.typename()\" because \"check\" is null\n"
                 + "Report: not written: unexpected error\n", throughReport(block(stdout, 160)));
@@ -588,7 +588,7 @@ class ReviewListTest {
 
     /** The lines of one PR's block, from its header to the next blank line. */
     static String block(List<String> stdout, int pr) {
-        int start = stdout.indexOf("PR #" + pr + " - blast radius, test adequacy");
+        int start = stdout.indexOf("PR #" + pr + " - blast radius - kind, blast radius - reach, test adequacy");
         assertTrue(start >= 0, "no block for PR #" + pr + " in " + stdout);
         StringBuilder block = new StringBuilder();
         for (int i = start; i < stdout.size() && !stdout.get(i).isEmpty(); i++) {

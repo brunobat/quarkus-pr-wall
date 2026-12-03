@@ -186,7 +186,7 @@ public final class MarkdownReport {
     private static void appendClassified(StringBuilder md, Classification classification, Summary summary) {
         md.append("## Classification\n");
         for (CheckResult check : classification.checks()) {
-            md.append("\n### ").append(inline(TerminalRenderer.checkName(check.checkId()))).append("\n");
+            md.append("\n### ").append(inline(check.name())).append("\n");
             appendYesNo(md, check);
             for (QuestionResult question : check.questions()) {
                 if (question.answer() instanceof QuestionResult.Choice choice) {

@@ -50,13 +50,13 @@ class PrClassifierServiceTest {
         when(model.decide(any(DecisionRequest.class))).thenReturn(DecisionResponse.builder()
                 .modelName("jev-test")
                 .tokenUsage(new TokenUsage(10, 2))
-                .answer("blast-radius.api", YesNoAnswer.of(0.1))
-                .answer("blast-radius.spi", YesNoAnswer.of(0.2))
-                .answer("blast-radius.config", YesNoAnswer.of(0.3))
-                .answer("blast-radius.observable-behaviour", YesNoAnswer.of(0.4))
-                .answer("blast-radius.dependencies", YesNoAnswer.of(0.5))
-                .answer("blast-radius.tooling", YesNoAnswer.of(0.6))
-                .answer("blast-radius.radius", ChoiceAnswer.builder().value("one-extension")
+                .answer("blast-radius-kind.api", YesNoAnswer.of(0.1))
+                .answer("blast-radius-kind.spi", YesNoAnswer.of(0.2))
+                .answer("blast-radius-kind.config", YesNoAnswer.of(0.3))
+                .answer("blast-radius-kind.observable-behaviour", YesNoAnswer.of(0.4))
+                .answer("blast-radius-kind.dependencies", YesNoAnswer.of(0.5))
+                .answer("blast-radius-kind.tooling", YesNoAnswer.of(0.6))
+                .answer("blast-radius-reach.consumers", ChoiceAnswer.builder().value("one-extension")
                         .probability("one-extension", 0.55).probability("undetermined", 0.45).build())
                 .answer("test-adequacy.behaviour", YesNoAnswer.of(0.4999))
                 .answer("test-adequacy.tests-changed", YesNoAnswer.of(0.9))
@@ -77,18 +77,19 @@ class PrClassifierServiceTest {
 
         ArgumentCaptor<DecisionRequest> sent = ArgumentCaptor.forClass(DecisionRequest.class);
         verify(model, times(1)).decide(sent.capture());
-        assertEquals(List.of("blast-radius.api", "blast-radius.spi", "blast-radius.config",
-                "blast-radius.observable-behaviour", "blast-radius.dependencies", "blast-radius.tooling",
-                "blast-radius.radius", "test-adequacy.behaviour", "test-adequacy.tests-changed", "test-adequacy.reach",
+        assertEquals(List.of("blast-radius-kind.api", "blast-radius-kind.spi", "blast-radius-kind.config",
+                "blast-radius-kind.observable-behaviour", "blast-radius-kind.dependencies", "blast-radius-kind.tooling",
+                "blast-radius-reach.consumers", "test-adequacy.behaviour", "test-adequacy.tests-changed", "test-adequacy.reach",
                 "test-adequacy.assert"), List.copyOf(sent.getValue().questions().keySet()));
         assertEquals("jev-latest", sent.getValue().modelName());
 
-        assertEquals(List.of("blast-radius", "test-adequacy"),
+        assertEquals(List.of("blast-radius-kind", "blast-radius-reach", "test-adequacy"),
                 classification.checks().stream().map(CheckResult::checkId).toList());
-        List<QuestionResult> radius = classification.checks().getFirst().questions();
-        assertEquals(new QuestionResult.YesNo(0.4), radius.get(3).answer());
-        assertEquals("one-extension", ((QuestionResult.Choice) radius.get(6).answer()).value());
-        List<QuestionResult> answers = classification.checks().get(1).questions();
+        List<QuestionResult> kind = classification.checks().getFirst().questions();
+        assertEquals(new QuestionResult.YesNo(0.4), kind.get(3).answer());
+        assertEquals("one-extension",
+                ((QuestionResult.Choice) classification.checks().get(1).questions().getFirst().answer()).value());
+        List<QuestionResult> answers = classification.checks().get(2).questions();
         assertEquals(new QuestionResult.YesNo(0.4999), answers.get(0).answer());
         assertEquals(new QuestionResult.YesNo(0.9), answers.get(1).answer());
         QuestionResult.Choice reach = (QuestionResult.Choice) answers.get(2).answer();

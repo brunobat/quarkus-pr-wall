@@ -39,7 +39,7 @@ README's top section lists the planned classifications and decisions.
   `src/main/resources/project-context/quarkusio-quarkus.txt`), then the changed-file list, the facts block
   (`triage/facts`: module and kind from each path, markers, `area/*` labels; computed the same way every time, no
   judgement), and the diff. The PR title, body and every other label are never sent.
-- `TestAdequacyServiceTest` and `BlastRadiusServiceTest` pin only the questions asked and their option ids, never
+- `TestAdequacyServiceTest` and `BlastRadiusServicesTest` pin only the questions asked and their option ids, never
   the wording, so wording can be tried against `jev` freely; judge it with the live run (`JevClientLiveTest`).
   Renaming or removing an option id is a deliberate change: update that test, the `jev` stub and the README's
   question table together.

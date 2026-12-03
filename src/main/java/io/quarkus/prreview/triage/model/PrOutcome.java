@@ -15,7 +15,7 @@ import io.quarkus.prreview.classification.provenance.model.Provenance;
  * not.
  *
  * @param number the PR number
- * @param checks the ids of {@code jev}'s checks, for the header
+ * @param checks the names of {@code jev}'s checks, for the header
  * @param pullRequest the PR as fetched (with an empty diff when only {@code gh pr diff} failed), or {@code null} when
  *        nothing was fetched
  * @param jev {@code jev}'s result

@@ -113,7 +113,7 @@ public class ReviewCommand implements Callable<Integer> {
                     // The terminal says no report was written, so none is left behind.
                     discard(written.path());
                 }
-                block = TerminalRenderer.unexpectedError(pr, classifier.checkIds(), e);
+                block = TerminalRenderer.unexpectedError(pr, classifier.checkNames(), e);
                 failed = true;
             }
             // Each block is printed as soon as its PR is done.

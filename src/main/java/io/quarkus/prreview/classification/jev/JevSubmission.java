@@ -29,6 +29,7 @@ public final class JevSubmission {
     private final String input;
     private final ProjectContext projectContext;
     private final Map<String, Asked> questions = new LinkedHashMap<>();
+    private final Map<String, String> names = new LinkedHashMap<>();
 
     private JevSubmission(String input, ProjectContext projectContext) {
         this.input = input;
@@ -39,6 +40,7 @@ public final class JevSubmission {
     public static JevSubmission of(PrContext pr, ProjectContext context, List<? extends ClassificationCheck> checks) {
         JevSubmission submission = new JevSubmission(input(pr, context), context);
         for (ClassificationCheck check : checks) {
+            submission.names.put(check.id(), check.name());
             check.ask(pr, submission.questionsFor(check.id()));
         }
         return submission;
@@ -96,7 +98,8 @@ public final class JevSubmission {
         Map<String, List<QuestionResult>> byCheck = new LinkedHashMap<>();
         questions.forEach((id, asked) -> byCheck.computeIfAbsent(asked.checkId(), k -> new ArrayList<>())
                 .add(new QuestionResult(asked.label(), asked.question().text(), answer(response, id, asked.question()))));
-        return byCheck.entrySet().stream().map(e -> new CheckResult(e.getKey(), List.copyOf(e.getValue()))).toList();
+        return byCheck.entrySet().stream()
+                .map(e -> new CheckResult(e.getKey(), names.get(e.getKey()), List.copyOf(e.getValue()))).toList();
     }
 
     private static QuestionResult.Answer answer(DecisionResponse response, String id, Question question) {

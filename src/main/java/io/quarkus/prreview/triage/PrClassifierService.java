@@ -93,7 +93,7 @@ public class PrClassifierService {
         Thread.ofVirtual().name("provenance-" + number).start(whoWrote);
         try {
             JevPart jevPart = metadataFailure == null ? jev(number, metadata) : notFetched(metadataFailure, number);
-            return new PrOutcome(number, checkIds(), jevPart.pullRequest(), jevPart.result(), size.gather(number),
+            return new PrOutcome(number, checkNames(), jevPart.pullRequest(), jevPart.result(), size.gather(number),
                     ci.gather(number), join(number, whoWrote));
         } finally {
             // Only reached unfinished when something above threw: stop the lookups rather than leave them running.
@@ -175,9 +175,9 @@ public class PrClassifierService {
                 null, null);
     }
 
-    /** The ids of {@code jev}'s checks, in the order their questions are asked. */
-    public List<String> checkIds() {
-        return checks.stream().map(ClassificationCheck::id).toList();
+    /** The names of {@code jev}'s checks, in the order their questions are asked. */
+    public List<String> checkNames() {
+        return checks.stream().map(ClassificationCheck::name).toList();
     }
 
     private static JevPart jevFailure(PullRequest pr, String message, String model, int submissionChars,

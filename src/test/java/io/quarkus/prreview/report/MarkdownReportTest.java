@@ -100,7 +100,7 @@ class MarkdownReportTest {
     }
 
     private static PrOutcome outcome(PullRequest pr, SourceResult<CiChecks> ci) {
-        PrOutcome outcome = TestOutcomes.notAnswered(7, List.of("test-adequacy"), pr, "gh: x", "x", null, null, null,
+        PrOutcome outcome = TestOutcomes.notAnswered(7, List.of("test adequacy"), pr, "gh: x", "x", null, null, null,
                 null);
         return new PrOutcome(7, outcome.checks(), pr, outcome.jev(), outcome.size(), ci, outcome.provenance());
     }

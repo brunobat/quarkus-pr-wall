@@ -27,7 +27,7 @@ labels, approves or merges.
 | Change area | triage | Which part of Quarkus the diff changes: core runtime, extension, SPI, build/CI, dev tools, integration tests, docs | planned |
 | Change kind | triage | What the diff actually does, whatever the title says: bug fix, feature, refactor, docs, test-only, build/CI, dependency upgrade, revert | planned |
 | Change size | triage | Semantic size, from trivial or mechanical to large and intricate | planned |
-| **Blast radius** | triage | What the PR changes for the code's consumers (other modules and extensions, external extensions, users' applications), and how far among them it reaches. One yes/no question per kind of surface: Java API, what other extensions build on (SPI), configuration, what Quarkus does for an unchanged application, the classpath, tooling. One choice for the radius: `none`, `one-extension`, `several-extensions`, `every-application`, `undetermined`. Whether a change breaks anyone is not asked here. | built, being evaluated |
+| **Blast radius** | triage | What the PR changes for the code's consumers (other modules and extensions, external extensions, users' applications), and how far among them it reaches. Two checks. **Blast radius - kind**: one yes/no question per kind of surface: Java API, what other extensions build on (SPI), configuration, what Quarkus does for an unchanged application, the classpath, tooling. **Blast radius - reach**: one choice, `none`, `one-extension`, `several-extensions`, `every-application`, `undetermined`. Whether a change breaks anyone is not asked here. | built, being evaluated |
 | Breaking change | triage | Does the diff break existing callers? What kind of break? Does it carry a migration note or a deprecation? | planned |
 | Test weakening | triage | Does the PR remove, disable or loosen existing tests or assertions? | planned |
 | Missing docs | triage | Does a user-visible change (configuration, behaviour, API) come without documentation? | planned |
@@ -123,7 +123,7 @@ review <pr>... [--output-dir <dir>]
 
 One submission per PR carries a **project context**, then the PR's changed-file list, the **facts** computed from
 it and from the PR's `area/*` labels, and its unified diff (not its title or body), plus every question of every
-check, in check-id order: blast radius, then test adequacy.
+check, in check-id order: blast radius - kind, blast radius - reach, then test adequacy.
 
 **Project context.** Fixed prose that tells `jev` what the repository is (Quarkus, a Java framework built with
 Maven) and who uses its code, then each part of its layout once: what each kind of shipped module gives its
@@ -150,8 +150,9 @@ Surface markers: *Config*.java 1
 Area labels: area/vertx
 ```
 
-**Blast radius questions.** Each asks whether a surface *changes* (added, altered, removed or deprecated), never
-whether it breaks:
+**Blast radius questions.** The six kind questions (check `blast-radius-kind`) each ask whether a surface
+*changes* (added, altered, removed or deprecated), never whether it breaks. The reach question (check
+`blast-radius-reach`) is labelled `consumers`, so it is not mistaken for test adequacy's `reach`:
 
 | Label | Kind | Question | Options |
 |---|---|---|---|
@@ -161,7 +162,7 @@ whether it breaks:
 | `observable-behaviour` | yes/no | Does this PR change what Quarkus does for an application whose own code and configuration stay the same? | |
 | `dependencies` | yes/no | Does this PR change what ends up on the classpath of Quarkus applications or extensions? | |
 | `tooling` | yes/no | Does this PR change how users build, develop or package their applications? | |
-| `radius` | choice | Which Quarkus consumers can receive what this PR changes? A condition such as native-only or opt-in does not lower the level. | `none`, `one-extension`, `several-extensions`, `every-application`, `undetermined` |
+| `consumers` | choice | Which Quarkus consumers can receive what this PR changes? A condition such as native-only or opt-in does not lower the level. | `none`, `one-extension`, `several-extensions`, `every-application`, `undetermined` |
 
 A PR can be yes to several kinds. A changed default is yes to both `config` and `observable-behaviour`; a plain
 dependency bump is yes to `dependencies` only. `observable-behaviour` is not test adequacy's `behaviour`: an
@@ -194,8 +195,9 @@ could not be read and the message; its stack trace is logged only at debug level
 `QUARKUS_LOG_CATEGORY__IO_QUARKUS_PRREVIEW__LEVEL=DEBUG` turns on.
 
 ```
-PR #57088 - blast radius, test adequacy
-  blast radius: api 0.03  spi 0.02  config 0.05  observable-behaviour 0.84  dependencies 0.02  tooling 0.03  radius: one-extension 0.71
+PR #57088 - blast radius - kind, blast radius - reach, test adequacy
+  blast radius - kind: api 0.03  spi 0.02  config 0.05  observable-behaviour 0.84  dependencies 0.02  tooling 0.03
+  blast radius - reach: one-extension 0.71
   test adequacy: behaviour 0.96  tests-changed 0.11  reach: none 0.96  assert: nothing-executed 0.91
 Summary (Claude): jev judged it very likely that this PR changes runtime behaviour and unlikely that it adds or modifies tests, so it chose none for reach and nothing-executed for assert.
 Size: 3 files changed, +40 -12
@@ -203,7 +205,7 @@ CI: all 67 passed, skipped or neutral
 Author: some-member (team) · AI: none declared
 Report: reports/review-57088.md
 
-PR #57715 - blast radius, test adequacy
+PR #57715 - blast radius - kind, blast radius - reach, test adequacy
   not classified: jev: {"error": {"type": "max_tokens_exceeded", ...}}
 Size: 12 files changed, +310 -95
 CI: 2 of 67 not passed
@@ -226,13 +228,14 @@ Report: reports/review-57715.md
   parenthesis counts the drafts and the PRs waiting for approval among the others, and is left out when both are
   zero. The duration runs from the start of the command (after its arguments are read), so it includes the bulk
   reads from GitHub but not the JVM's startup. A setup or usage error stops before any PR, with no summary.
-- A draft PR's line carries its state, e.g. `PR #57720 - blast radius, test adequacy · State: OPEN (draft)`;
+- A draft PR's line carries its state, e.g. `PR #57720 - blast radius - kind, blast radius - reach, test adequacy · State: OPEN (draft)`;
   other PR lines are as above.
-- Each check's answers are on a line of their own, starting with the check's name.
+- Each check's answers are on a line of their own, starting with the check's name. A check with one question,
+  such as blast radius - reach, shows its answer without the question's label.
 - Probabilities are rounded to 2 decimals in the terminal, for display only.
 - `Summary (fallback template): …` replaces the Claude summary when there is no key, the call fails, it takes
   longer than `ANTHROPIC_TIMEOUT`, or the text is blank. The template lists every answer, e.g.
-  `jev classification: api 0.03; spi 0.02; ...; radius one-extension 0.71; behaviour 0.96; tests-changed 0.11;
+  `jev classification: api 0.03; spi 0.02; ...; consumers one-extension 0.71; behaviour 0.96; tests-changed 0.11;
   reach none 0.96; assert nothing-executed 0.91.`
 
 **The report** (`review-<pr>.md`) has, in order:
@@ -243,7 +246,7 @@ Report: reports/review-57715.md
 2. **Size (GitHub)**, **CI checks (GitHub)** and **Provenance (GitHub)**: the same facts as the terminal, with each
    check linked to its run, each failing test linked to its Develocity history, the job's build scan when there is
    one, and the time GitHub was read for who wrote the PR;
-3. **Classification**: one sub-heading per check (`blast radius`, `test adequacy`), each with its yes/no questions'
+3. **Classification**: one sub-heading per check (`blast radius - kind`, `blast radius - reach`, `test adequacy`), each with its yes/no questions'
    texts and probabilities, then each of its choice questions with `jev`'s chosen option and every option's
    description and probability, all **unrounded**;
 4. **Summary**: the prose and where it came from, `Claude (<model>)` or `fallback template`;

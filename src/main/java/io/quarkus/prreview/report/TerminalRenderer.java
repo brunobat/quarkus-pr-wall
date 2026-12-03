@@ -22,13 +22,14 @@ import io.quarkus.prreview.util.PlainText;
  * The terminal block for one PR, classified or not:
  *
  * <pre>
- * PR #57720 - blast radius, test adequacy
- *   blast radius: api 0.04  spi 0.03  config 0.12  observable-behaviour 0.71  dependencies 0.02  tooling 0.05  radius: every-application 0.64
+ * PR #57720 - blast radius - kind, blast radius - reach, test adequacy
+ *   blast radius - kind: api 0.04  spi 0.03  config 0.12  observable-behaviour 0.71  dependencies 0.02  tooling 0.05
+ *   blast radius - reach: every-application 0.64
  *   test adequacy: behaviour 0.88  tests-changed 0.08  reach: none 0.83  assert: nothing-executed 0.88
  * Summary (Claude): ...
  * Report: reports/review-57720.md
  *
- * PR #57715 - blast radius, test adequacy
+ * PR #57715 - blast radius - kind, blast radius - reach, test adequacy
  *   not classified: jev: ...
  * Report: not written: ...
  * </pre>
@@ -50,9 +51,9 @@ public final class TerminalRenderer {
      * The whole block for a PR whose processing ended with an unexpected exception: the header, the exception's class
      * and one-line message, and no report.
      */
-    public static String unexpectedError(int number, List<String> checkIds, Throwable error) {
+    public static String unexpectedError(int number, List<String> checkNames, Throwable error) {
         String message = error.getMessage() == null ? "" : ": " + PlainText.oneLine(error.getMessage());
-        return header(number, checkIds, "") + "  failed: unexpected error: " + error.getClass().getSimpleName()
+        return header(number, checkNames, "") + "  failed: unexpected error: " + error.getClass().getSimpleName()
                 + message + "\n" + "Report: not written: unexpected error\n";
     }
 
@@ -164,13 +165,14 @@ public final class TerminalRenderer {
         for (CheckResult check : classification.checks()) {
             List<String> answers = new ArrayList<>();
             for (QuestionResult question : check.questions()) {
+                // A check that asks one question is named by its line already, so its answer stands alone.
+                String label = check.questions().size() == 1 ? "" : question.label();
                 answers.add(switch (question.answer()) {
-                    case QuestionResult.YesNo yesNo -> question.label() + " " + AnswerFormat.shortAnswer(yesNo);
-                    case QuestionResult.Choice choice -> question.label() + ": " + AnswerFormat.shortAnswer(choice);
+                    case QuestionResult.YesNo yesNo -> prefix(label, " ") + AnswerFormat.shortAnswer(yesNo);
+                    case QuestionResult.Choice choice -> prefix(label, ": ") + AnswerFormat.shortAnswer(choice);
                 });
             }
-            lines.append("  ").append(checkName(check.checkId())).append(": ").append(String.join("  ", answers))
-                    .append("\n");
+            lines.append("  ").append(check.name()).append(": ").append(String.join("  ", answers)).append("\n");
         }
         return lines + "Summary (" + summary.shortSource() + "): " + PlainText.oneLine(summary.text()) + "\n";
     }
@@ -181,13 +183,11 @@ public final class TerminalRenderer {
         return header(outcome.number(), outcome.checks(), draft);
     }
 
-    private static String header(int number, List<String> checkIds, String state) {
-        String checks = String.join(", ", checkIds.stream().map(TerminalRenderer::checkName).toList());
-        return "PR #" + number + " - " + checks + state + "\n";
+    private static String header(int number, List<String> checkNames, String state) {
+        return "PR #" + number + " - " + String.join(", ", checkNames) + state + "\n";
     }
 
-    /** A check's id as people read it: {@code test-adequacy} is {@code test adequacy}. */
-    static String checkName(String checkId) {
-        return checkId.replace('-', ' ');
+    private static String prefix(String label, String separator) {
+        return label.isEmpty() ? "" : label + separator;
     }
 }

@@ -78,7 +78,7 @@ class RenderingTest {
     }
 
     static PrOutcome notAnswered(PullRequest pr, String reason, String message) {
-        return TestOutcomes.notAnswered(57715, List.of("test-adequacy"), pr, reason, message, "jev-latest", 215269,
+        return TestOutcomes.notAnswered(57715, List.of("test adequacy"), pr, reason, message, "jev-latest", 215269,
                 71757, 60000);
     }
 
@@ -390,7 +390,7 @@ class RenderingTest {
 
     @Test
     void errorReportWithoutATitleShowsOnlyWhatIsKnown() {
-        PrOutcome outcome = TestOutcomes.notAnswered(404, List.of("test-adequacy"), null,
+        PrOutcome outcome = TestOutcomes.notAnswered(404, List.of("test adequacy"), null,
                 "gh: no pull requests found", "no pull requests found\n## Run\n<!-- hidden", null, null, null, null);
 
         assertEquals("""
@@ -455,7 +455,7 @@ class RenderingTest {
                 ## Classification
                 """), MarkdownReport.render(classified));
 
-        PrOutcome titleLess = TestOutcomes.notAnswered(404, List.of("test-adequacy"), null,
+        PrOutcome titleLess = TestOutcomes.notAnswered(404, List.of("test adequacy"), null,
                 "gh: no pull requests found",
                 "no pull requests found", null, null, null, null);
         titleLess = new PrOutcome(404, titleLess.checks(), null, titleLess.jev(), new SourceResult.Available<>(size),
@@ -556,7 +556,7 @@ class RenderingTest {
     }
 
     static PrOutcome withCi(SourceResult<CiChecks> ci) {
-        PrOutcome outcome = TestOutcomes.notAnswered(57715, List.of("test-adequacy"), null, "gh: x", "x", null, null,
+        PrOutcome outcome = TestOutcomes.notAnswered(57715, List.of("test adequacy"), null, "gh: x", "x", null, null,
                 null, null);
         return new PrOutcome(outcome.number(), outcome.checks(), null, outcome.jev(), outcome.size(), ci,
                 outcome.provenance());

@@ -12,6 +12,11 @@ public interface ClassificationCheck {
     /** Namespaces this check's question ids, e.g. {@code test-adequacy}. */
     String id();
 
+    /** The check's name as people read it in the terminal and the report, e.g. {@code test adequacy}. */
+    default String name() {
+        return id().replace('-', ' ');
+    }
+
     /** Contributes this check's questions about the PR. */
     void ask(PrContext pr, CheckQuestions questions);
 }

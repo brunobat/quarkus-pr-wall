@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
-import io.quarkus.prreview.classification.checks.BlastRadiusService;
+import io.quarkus.prreview.classification.checks.BlastRadiusKindService;
 import io.quarkus.prreview.classification.jev.model.Classification;
 import io.quarkus.prreview.it.support.ClaudeWireMock;
 import io.quarkus.prreview.it.support.FakeGh;
@@ -33,7 +33,7 @@ import io.quarkus.test.junit.main.QuarkusMainTest;
 class ReviewSinglePrTest {
 
     static final String TEMPLATE = "jev classification: api 0.04; spi 0.03; config 0.12; observable-behaviour 0.71;"
-            + " dependencies 0.02; tooling 0.05; radius every-application 0.64; behaviour 0.88; tests-changed 0.08;"
+            + " dependencies 0.02; tooling 0.05; consumers every-application 0.64; behaviour 0.88; tests-changed 0.08;"
             + " reach none 0.83; assert nothing-executed 0.88.";
     static final String TIMEOUT_PROPERTY = "quarkus.langchain4j.anthropic.timeout";
     /** Profile-qualified, so it outranks the test profile's key in {@code application.yml}. */
@@ -94,9 +94,10 @@ class ReviewSinglePrTest {
         assertEquals(0, result.exitCode(), result.getErrorOutput());
         Path report = out.resolve("review-101.md");
         List<String> stdout = result.getOutputStream();
-        assertTrue(stdout.contains("PR #101 - blast radius, test adequacy"), result.getOutput());
-        assertTrue(stdout.contains("  blast radius: api 0.04  spi 0.03  config 0.12  observable-behaviour 0.71"
-                + "  dependencies 0.02  tooling 0.05  radius: every-application 0.64"), result.getOutput());
+        assertTrue(stdout.contains("PR #101 - blast radius - kind, blast radius - reach, test adequacy"), result.getOutput());
+        assertTrue(stdout.contains("  blast radius - kind: api 0.04  spi 0.03  config 0.12  observable-behaviour"
+                + " 0.71  dependencies 0.02  tooling 0.05"), result.getOutput());
+        assertTrue(stdout.contains("  blast radius - reach: every-application 0.64"), result.getOutput());
         assertTrue(stdout.contains("  test adequacy: behaviour 0.88  tests-changed 0.08  reach: none 0.83"
                 + "  assert: nothing-executed 0.88"), result.getOutput());
         assertTrue(stdout.contains("Summary (Claude): " + ClaudeWireMock.SUMMARY), result.getOutput());
@@ -128,9 +129,9 @@ class ReviewSinglePrTest {
                 posts.getFirst().getBodyAsString());
         String body = posts.getFirst().getBodyAsString();
         // Every check's questions in the one call, in check-id order.
-        List<String> ids = List.of("blast-radius.api", "blast-radius.spi", "blast-radius.config",
-                "blast-radius.observable-behaviour", "blast-radius.dependencies", "blast-radius.tooling",
-                "blast-radius.radius", "test-adequacy.behaviour", "test-adequacy.tests-changed", "test-adequacy.reach",
+        List<String> ids = List.of("blast-radius-kind.api", "blast-radius-kind.spi", "blast-radius-kind.config",
+                "blast-radius-kind.observable-behaviour", "blast-radius-kind.dependencies", "blast-radius-kind.tooling",
+                "blast-radius-reach.consumers", "test-adequacy.behaviour", "test-adequacy.tests-changed", "test-adequacy.reach",
                 "test-adequacy.assert");
         List<Integer> at = ids.stream().map(id -> body.indexOf("\"" + id + "\"")).toList();
         assertFalse(at.contains(-1), at + " " + body);
@@ -161,10 +162,11 @@ class ReviewSinglePrTest {
         assertTrue(markdown.contains("- jev tokens: 1234 input, 56 output"), markdown);
         assertTrue(markdown.contains("| behaviour | Does this PR change the runtime behaviour of the software? | 0.88 |"),
                 markdown);
-        assertTrue(markdown.contains("| observable-behaviour | " + BlastRadiusService.OBSERVABLE_BEHAVIOUR.text()
+        assertTrue(markdown.contains("| observable-behaviour | " + BlastRadiusKindService.OBSERVABLE_BEHAVIOUR.text()
                 + " | 0.71 |"), markdown);
         // Each check has its own heading, with its choice questions under it.
-        assertEquals(List.of("### blast radius", "#### radius", "### test adequacy", "#### reach", "#### assert"),
+        assertEquals(List.of("### blast radius - kind", "### blast radius - reach", "#### consumers",
+                "### test adequacy", "#### reach", "#### assert"),
                 markdown.lines().filter(l -> l.startsWith("###")).toList());
         try (var files = Files.list(out)) {
             assertEquals(List.of(report), files.toList(), "no temporary file is left");

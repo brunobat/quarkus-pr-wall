@@ -2,19 +2,17 @@ package io.quarkus.prreview.classification.checks;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
-import dev.langchain4j.model.decision.request.ChoiceQuestion;
 import dev.langchain4j.model.decision.request.YesNoQuestion;
 import io.quarkus.prreview.triage.model.PrContext;
 
 /**
- * Triage-stage blast radius: what the PR changes for the code's consumers (other modules and extensions, external
- * extensions, and user applications) and how far among them it reaches. Six yes/no questions, one per kind of
- * consumer-facing surface, so a PR that changes several gets several yeses, and one choice question for the radius.
- * Each asks whether a surface changes, never whether the change breaks anyone. All seven are asked for every PR, and
- * their answers are never combined.
+ * Triage-stage blast radius, kind: what the PR changes for the code's consumers (other modules and extensions,
+ * external extensions, and users' applications). Six yes/no questions, one per kind of consumer-facing surface, so a
+ * PR that changes several gets several yeses. Each asks whether a surface changes, never whether the change breaks
+ * anyone. How far the change reaches is {@link BlastRadiusReachService}'s question. The answers are never combined.
  */
 @ApplicationScoped
-public class BlastRadiusService implements ClassificationCheck {
+public class BlastRadiusKindService implements ClassificationCheck {
 
     public static final YesNoQuestion API = YesNoQuestion.builder()
             .text("Does this PR change the Java API that Quarkus applications use?")
@@ -66,25 +64,14 @@ public class BlastRadiusService implements ClassificationCheck {
                     + " and CI")
             .build();
 
-    public static final ChoiceQuestion RADIUS = ChoiceQuestion.builder()
-            .text("Which Quarkus consumers can receive what this PR changes? Count whose applications or extension"
-                    + " builds can receive the change; a condition such as native-only, one operating system, dev mode"
-                    + " only, or an opt-in setting does not lower the level.")
-            .option("none", "No consumer, in or outside the Quarkus repository, gets anything different: only tests,"
-                    + " documentation, CI, or internal refactoring with no observable effect.")
-            .option("one-extension", "Only applications or extensions that use one extension, or one independent"
-                    + " project such as Qute.")
-            .option("several-extensions", "Users of more than one extension, but not every application; for example"
-                    + " a shared module such as vertx-http or jackson, or an SPI used by several extensions.")
-            .option("every-application", "Every Quarkus application or extension build; for example core runtime or"
-                    + " deployment, ArC, shared build steps, the build plugins, BOM-wide alignment, or minimum tool or"
-                    + " Java versions.")
-            .option("undetermined", "The diff and facts are not enough to tell how far the change reaches.")
-            .build();
-
     @Override
     public String id() {
-        return "blast-radius";
+        return "blast-radius-kind";
+    }
+
+    @Override
+    public String name() {
+        return "blast radius - kind";
     }
 
     @Override
@@ -95,6 +82,5 @@ public class BlastRadiusService implements ClassificationCheck {
         questions.yesNo("observable-behaviour", "observable-behaviour", OBSERVABLE_BEHAVIOUR);
         questions.yesNo("dependencies", "dependencies", DEPENDENCIES);
         questions.yesNo("tooling", "tooling", TOOLING);
-        questions.choice("radius", "radius", RADIUS);
     }
 }

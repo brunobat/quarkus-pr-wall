@@ -16,7 +16,7 @@ public final class TestOutcomes {
 
     public static PrOutcome answered(Classification classification, Summary summary) {
         var pr = classification.pr().pullRequest();
-        return new PrOutcome(pr.number(), classification.checks().stream().map(CheckResult::checkId).toList(), pr,
+        return new PrOutcome(pr.number(), classification.checks().stream().map(CheckResult::name).toList(), pr,
                 new JevResult.Answered(classification, summary), SourceResult.unavailable(),
                 SourceResult.unavailable(), SourceResult.unavailable());
     }
