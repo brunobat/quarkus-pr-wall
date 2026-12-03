@@ -1,1 +1,1 @@
-{"number":101,"state":"OPEN","title":"Fix the frobnicator","url":"https://github.com/quarkusio/quarkus/pull/101","isDraft":false,"labels":[{"id":"LA_1","name":"area/core","description":"","color":"ededed"}]}
+{"number":101,"state":"OPEN","title":"Fix the frobnicator","url":"https://github.com/quarkusio/quarkus/pull/101","isDraft":false,"labels":[{"id":"LA_1","name":"area/core","description":"","color":"ededed"},{"id":"LA_2","name":"triage/backport?","description":"","color":"ededed"},{"id":"LA_3","name":"release/breaking-change","description":"","color":"ededed"}]}

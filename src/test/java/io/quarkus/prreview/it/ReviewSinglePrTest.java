@@ -122,6 +122,22 @@ class ReviewSinglePrTest {
         String context = Files.readString(BUNDLED_CONTEXT).strip();
         assertTrue(posts.getFirst().getBodyAsString().contains(jsonString(context + "\n\nChanged files:\n")),
                 posts.getFirst().getBodyAsString());
+        // Between the changed files and the diff, the facts the app read from paths and labels: only area/* labels.
+        String body = posts.getFirst().getBodyAsString();
+        assertTrue(body.contains(jsonString("""
+                (modified)
+
+                Facts (computed from the changed-file list and the PR's labels):
+                Shipped modules touched:
+                  core/runtime (core-runtime)
+                Not shipped: tests 1, docs 1
+                Extensions touched in shipped code: 0
+                Area labels: area/core
+
+                Unified diff:
+                """)), body);
+        assertFalse(body.contains("release/"), body);
+        assertFalse(body.contains("triage/"), body);
         assertTrue(markdown.contains("- Project context: classpath:project-context/quarkusio-quarkus.txt ("
                 + context.length() + " characters)\n"), markdown);
         assertTrue(markdown.contains("- jev tokens: 1234 input, 56 output"), markdown);
