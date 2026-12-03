@@ -1,19 +1,17 @@
-Project context. The repository is Quarkus (quarkusio/quarkus): a Java framework for cloud-native applications, built with Maven. Layout conventions:
-- extensions/<name>/runtime/src/main: code shipped in users' applications and run there.
-- extensions/<name>/deployment/src/main: build-time code (@BuildStep) that runs while users' applications are built; it is shipped and shapes the built application.
-- core/ and independent-projects/: framework core, shipped.
-- bom/application/pom.xml and other pom.xml dependency versions: the libraries shipped to users; a version upgrade can change runtime behaviour.
-- Tests are classes and resources under src/test/ (JUnit 5, @QuarkusTest, QuarkusUnitTest in extension deployment modules, @QuarkusIntegrationTest).
-- integration-tests/<name>/: modules that exist only for testing and are never shipped. Only their src/test/ holds tests; their src/main/ is the application the tests exercise, and their pom.xml only builds that module.
+Project context. The repository is Quarkus (quarkusio/quarkus): a Java framework for cloud-native applications, built with Maven. Its code is used by other modules and extensions in the repository, by extensions outside it (such as Quarkiverse), and by users' applications.
+Shipped code:
+- extensions/<name>/runtime and runtime-api: code that runs in users' applications. Its public types, methods, fields and annotations outside packages named internal or impl are the Java API applications use.
+- extensions/<name>/deployment: build-time code (@BuildStep) that runs while users' applications are built and shapes them. Build items (*BuildItem classes) are what other extensions build on; older extensions keep public build items here, not in an spi module.
+- extensions/<name>/spi, deployment-spi and runtime-spi: types other extensions implement, extend or consume.
+- core/ and independent-projects/ (ArC, the CDI container; bootstrap; Qute; RESTEasy Reactive): the framework core. Changes to core/runtime, core/deployment, ArC or bootstrap reach every application; a shared extension such as vertx-http reaches every application using an extension built on it.
+- bom/application/pom.xml: the managed versions of the libraries shipped to users; relocations/ points moved artifacts to their new place. A version upgrade changes what is on the classpath and can change runtime behaviour; with no Quarkus code change, it is a classpath change only.
+- devtools/: the Maven and Gradle plugins, the CLI and the project templates (codestarts). Like the BOM, they reach every application.
+Not shipped:
+- Tests are classes and resources under src/test/ (JUnit 5, @QuarkusTest, QuarkusUnitTest in deployment modules, @QuarkusIntegrationTest). A PR adds or modifies tests only if it changes files under a src/test/ directory.
+- integration-tests/<name>/: modules that exist only for testing; their src/main/ is the application the tests exercise.
 - test-framework/: infrastructure used by tests; it is neither a test nor shipped runtime code.
 - docs/src/main/asciidoc: documentation.
-A PR adds or modifies tests only if it changes files under a src/test/ directory.
-Consumers of the code are other modules and extensions in the repository, extensions outside it (such as Quarkiverse), and users' applications. The surfaces they use:
-- Java API applications use: public types, methods, fields and annotations in runtime and runtime-api modules, outside packages named internal or impl.
-- What other extensions build on: build items (*BuildItem classes), types in spi, deployment-spi and runtime-spi modules, and public types other extensions implement, extend or consume. Older extensions keep public build items in their deployment module's packages, not in an spi module, so a build item there is still used by other extensions.
-- Configuration properties: declared in config interfaces or classes (often named *Config); their names, types, allowed values, defaults and whether they are fixed at build time.
-- What Quarkus does for an unchanged application: responses, status codes, output, warnings and failures, generated code, beans kept or removed, native-image registration (graal/ substitutions included).
-- What ends up on the classpath: managed versions in bom/application/pom.xml, shipped artifacts and their relocations (relocations/), and the dependencies between extensions.
-- Tooling: the Maven and Gradle plugins (devtools/maven, devtools/gradle), the CLI (devtools/cli), minimum Java, Maven and Gradle versions, packaging, dev mode, Dev UI, Dev Services, and project templates (codestarts).
-A changed default is both a configuration change and a change in what Quarkus does for an unchanged application. A dependency version bump with no Quarkus code change is a classpath change only.
-Hub modules whose changes reach every application: core/runtime, core/deployment, independent-projects/arc (ArC, the CDI container), independent-projects/bootstrap, the build plugins, and the BOM. Shared modules such as extensions/vertx-http reach every application that uses an extension built on them.
+Changes not tied to one place:
+- Configuration properties, declared in config interfaces or classes (often named *Config): their names, types, allowed values, defaults and whether they are fixed at build time. A changed default is also a change in what Quarkus does for an unchanged application.
+- What Quarkus does for an unchanged application: responses, status codes, output, warnings and failures, generated code, beans kept or removed, native-image registration (graal/ substitutions).
+- How users build and develop: minimum Java, Maven and Gradle versions, packaging, dev mode, Dev UI and Dev Services.
