@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import jakarta.inject.Inject;
 
@@ -51,6 +52,30 @@ class PrClassifierProvenanceTest {
 
         assertEquals(SourceResult.unavailable(), outcome.provenance());
         assertEquals("jev: jev is down", ((JevResult.NotAnswered) outcome.jev()).reason());
+    }
+
+    @Test
+    void whoWroteAPrIsLookedUpWhileJevIsAsked() {
+        // Each side waits for the other to have started: done one after the other, the first would wait in vain.
+        CountDownLatch lookupStarted = new CountDownLatch(1);
+        CountDownLatch jevAsked = new CountDownLatch(1);
+        AtomicBoolean jevSawTheLookup = new AtomicBoolean();
+        AtomicBoolean lookupSawJev = new AtomicBoolean();
+        when(model.decide(any(DecisionRequest.class))).thenAnswer(call -> {
+            jevAsked.countDown();
+            jevSawTheLookup.set(lookupStarted.await(5, TimeUnit.SECONDS));
+            throw new RuntimeException("jev is down");
+        });
+        when(provenance.gather(101)).thenAnswer(call -> {
+            lookupStarted.countDown();
+            lookupSawJev.set(jevAsked.await(5, TimeUnit.SECONDS));
+            return SourceResult.unavailable();
+        });
+
+        classifier.classify(101);
+
+        assertTrue(jevSawTheLookup.get(), "jev was asked before the lookups started");
+        assertTrue(lookupSawJev.get(), "the lookups ended before jev was asked");
     }
 
     @Test

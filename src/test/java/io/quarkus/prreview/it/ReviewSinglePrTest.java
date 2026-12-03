@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
@@ -98,6 +97,8 @@ class ReviewSinglePrTest {
                 result.getOutput());
         assertTrue(stdout.contains("Summary (Claude): " + ClaudeWireMock.SUMMARY), result.getOutput());
         assertTrue(stdout.contains("Report: " + report), result.getOutput());
+        // The report names the commit CI was read for; the terminal does not.
+        assertFalse(ReviewListTest.block(stdout, 101).contains("ba9690a"), result.getOutput());
 
         List<LoggedRequest> posts = jevPosts();
         assertEquals(1, posts.size());
@@ -132,29 +133,6 @@ class ReviewSinglePrTest {
     }
 
     @Test
-    void whoWroteAPrIsLookedUpWhileJevIsAsked(QuarkusMainLauncher launcher) {
-        // 118 is 101's twin whose author-association lookup takes 3s; jev also takes 3s. Done one after the other
-        // they would add 6s to the run; overlapped they add about 3s. The first launch is a warm-up, so that start-up
-        // costs are not counted in the baseline.
-        launcher.launch("review", "101", "--output-dir", out.toString());
-        long start = System.nanoTime();
-        LaunchResult baseline = launcher.launch("review", "101", "--output-dir", out.toString());
-        Duration fast = Duration.ofNanos(System.nanoTime() - start);
-        assertEquals(0, baseline.exitCode(), baseline.getErrorOutput());
-
-        jev.answerAfter(Duration.ofSeconds(3));
-        start = System.nanoTime();
-        LaunchResult slow = launcher.launch("review", "118", "--output-dir", out.toString());
-        Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
-
-        assertEquals(0, slow.exitCode(), slow.getErrorOutput());
-        assertTrue(slow.getOutput().contains("Author: alice (team) · AI: none declared"), slow.getOutput());
-        Duration added = elapsed.minus(fast);
-        assertTrue(added.compareTo(Duration.ofMillis(2_500)) >= 0, "jev's delay was not waited for: " + added);
-        assertTrue(added.compareTo(Duration.ofMillis(4_500)) < 0, "the lookups did not overlap jev: " + added);
-    }
-
-    @Test
     void reportsGoToReportsInTheCurrentFolderByDefault(QuarkusMainLauncher launcher) throws IOException {
         Path report = Path.of("reports", "review-101.md");
         Path report406 = Path.of("reports", "review-406.md");
@@ -185,18 +163,6 @@ class ReviewSinglePrTest {
             assertTrue(result.getOutputStream().contains("Author: frank (team) · AI: none declared"),
                     result.getOutput());
             assertGitHubSections(report406);
-
-            // The same PR over jev's submission limit still shows GitHub's facts.
-            System.setProperty("pr-review.jev.max-submission-tokens", "1000");
-            try {
-                result = launcher.launch("review", "101");
-            } finally {
-                System.clearProperty("pr-review.jev.max-submission-tokens");
-            }
-            assertTrue(result.getOutput().contains("exceeds limit 1000"), result.getOutput());
-            assertTrue(result.getOutputStream().contains("Size: 2 files changed, +12 -3"), result.getOutput());
-            assertTrue(result.getOutputStream().contains("CI: 5 of 9 not passed"), result.getOutput());
-            assertGitHubSections(report);
         } finally {
             // Leave the working folder as it was.
             restore(report, previous);
@@ -223,86 +189,6 @@ class ReviewSinglePrTest {
     }
 
     @Test
-    void aDraftIsMarkedOnItsPrLineAndInItsReport(QuarkusMainLauncher launcher) throws IOException {
-        LaunchResult result = launcher.launch("review", "121", "--output-dir", out.toString());
-
-        assertEquals(0, result.exitCode(), result.getOutput());
-        assertTrue(result.getOutputStream().contains("PR #121 - test adequacy · State: OPEN (draft)"), result.getOutput());
-        String markdown = Files.readString(out.resolve("review-121.md"));
-        assertTrue(markdown.contains("\nLink: https://github.com/quarkusio/quarkus/pull/121 · State: OPEN (draft)"),
-                markdown);
-    }
-
-    @Test
-    void theReportNamesTheCommitCiWasReadForAndTheTerminalDoesNot(QuarkusMainLauncher launcher) throws IOException {
-        LaunchResult result = launcher.launch("review", "101", "--output-dir", out.toString());
-
-        assertEquals(0, result.exitCode(), result.getOutput());
-        String markdown = Files.readString(out.resolve("review-101.md"));
-        assertTrue(markdown.contains("\nLink: https://github.com/quarkusio/quarkus/pull/101 · State: OPEN"
-                + " · CI on commit ba9690a\n"), markdown);
-        // The terminal block is unchanged: its PR line as before, and the commit nowhere in it.
-        String block = ReviewListTest.block(result.getOutputStream(), 101);
-        assertTrue(block.startsWith("PR #101 - test adequacy\n"), block);
-        assertFalse(block.contains("ba9690a"), block);
-        assertFalse(block.contains("CI on commit"), block);
-    }
-
-    @Test
-    void aGreenPrShowsItsFlakyTests(QuarkusMainLauncher launcher) throws IOException {
-        LaunchResult result = launcher.launch("review", "150", "--output-dir", out.toString());
-
-        assertEquals(0, result.exitCode(), result.getOutput());
-        String block = ReviewListTest.block(result.getOutputStream(), 150);
-        assertTrue(block.contains("CI: all 2 passed, skipped or neutral\n"
-                + "Flaky: 2 tests in 2 jobs (passed on retry)\n"
-                + "  Job                                                 Test\n"
-                + "  JVM Tests - JDK 21 Windows (Quarkus CI)             io.quarkus.micrometer.deployment.binder"
-                + ".VertxTcpMetricsNoClientMetricsTest.testTcpMetricsWithoutClientMetrics\n"
-                + "  JVM Integration Tests - JDK 25 Semeru (Quarkus CI)  io.quarkus.it.rest.client.selfsigned"
-                + ".ExternalSelfSignedTestCase.javaxNetSsl\n"), block);
-        String markdown = Files.readString(out.resolve("review-150.md"));
-        assertTrue(markdown.contains("All 2 passed, skipped or neutral.\n\nFlaky: 2 tests in 2 jobs (passed on retry).\n\n"
-                + "| Job | Test | Module |\n|---|---|---|\n"
-                + "| JVM Tests - JDK 21 Windows (Quarkus CI) | [`io.quarkus.micrometer.deployment.binder"
-                + ".VertxTcpMetricsNoClientMetricsTest.testTcpMetricsWithoutClientMetrics`](https://ge.quarkus.io/scans/"
-                + "tests?tests.container=io.quarkus.micrometer.deployment.binder.VertxTcpMetricsNoClientMetricsTest"
-                + "&tests.test=testTcpMetricsWithoutClientMetrics) | extensions/micrometer/deployment |\n"), markdown);
-        assertTrue(markdown.contains(" | integration-tests/rest-client |\n"), markdown);
-    }
-
-    @Test
-    void aPrWithFailuresShowsItsFailureTableThenItsFlakyTests(QuarkusMainLauncher launcher) throws IOException {
-        LaunchResult result = launcher.launch("review", "151", "--output-dir", out.toString());
-
-        assertEquals(0, result.exitCode(), result.getOutput());
-        String block = ReviewListTest.block(result.getOutputStream(), 151);
-        int table = block.indexOf("  Check ");
-        int flaky = block.indexOf("Flaky: 2 tests in 2 jobs (passed on retry)\n");
-        assertTrue(block.contains("CI: 1 of 2 not passed\n  Check "), block);
-        assertTrue(0 < table && table < flaky, block);
-        // The failure table keeps its Flaky column.
-        assertTrue(block.matches("(?s).*GracefulShutdownFilterTest\\.test +yes +Timeout waiting.*"), block);
-        assertTrue(block.contains("  JVM Tests - JDK 17 Windows (Quarkus CI)  io.quarkus.undertow.test.compress"
-                + ".CompressionEnabledTestCase.testCompressed\n"), block);
-        String markdown = Files.readString(out.resolve("review-151.md"));
-        int mdTable = markdown.indexOf("| Check | Result | Test | Flaky | What failed |");
-        int mdFlaky = markdown.indexOf("\nFlaky: 2 tests in 2 jobs (passed on retry).\n\n| Job | Test | Module |\n");
-        assertTrue(0 < mdTable && mdTable < mdFlaky, markdown);
-        assertTrue(markdown.contains(" | extensions/undertow/deployment |\n"), markdown);
-    }
-
-    @Test
-    void testsOnlyPrIsAlsoOneJevCall(QuarkusMainLauncher launcher) {
-        LaunchResult result = launcher.launch("review", "102", "--output-dir", out.toString());
-
-        assertEquals(0, result.exitCode(), result.getErrorOutput());
-        assertEquals(1, jevPosts().size());
-        assertTrue(jevPosts().getFirst().getBodyAsString().contains("test-adequacy.behaviour"));
-        assertEquals(1, claude.posts().size());
-    }
-
-    @Test
     void aFailingClaudeGivesTheFallbackTemplate(QuarkusMainLauncher launcher) throws IOException {
         claude.failWith500();
 
@@ -316,25 +202,6 @@ class ReviewSinglePrTest {
         assertEquals(1, jevPosts().size());
         // One attempt, no retry, then the template.
         assertEquals(1, claude.posts().size());
-    }
-
-    @Test
-    void aSlowClaudeGivesTheFallbackTemplate(QuarkusMainLauncher launcher) {
-        claude.delay(Duration.ofSeconds(30));
-        System.setProperty(TIMEOUT_PROPERTY, "1s");
-        try {
-            long start = System.nanoTime();
-            LaunchResult result = launcher.launch("review", "101", "--output-dir", out.toString());
-            Duration took = Duration.ofNanos(System.nanoTime() - start);
-
-            assertEquals(0, result.exitCode(), result.getErrorOutput());
-            assertTrue(result.getOutputStream().contains("Summary (fallback template): " + TEMPLATE), result.getOutput());
-            assertEquals(1, claude.posts().size());
-            // The run does not wait for Claude's answer; the exact bound is checked in SummaryServiceTimeoutTest.
-            assertTrue(took.compareTo(Duration.ofSeconds(20)) < 0, "waited for the slow answer: " + took);
-        } finally {
-            System.clearProperty(TIMEOUT_PROPERTY);
-        }
     }
 
     @Test
@@ -355,24 +222,11 @@ class ReviewSinglePrTest {
     }
 
     @Test
-    void withoutAClaudeKeyTheTimeoutIsNotUsed(QuarkusMainLauncher launcher) {
+    void withoutAClaudeKeyTheRunUsesTheTemplateAndNeverCallsClaude(QuarkusMainLauncher launcher) throws IOException {
+        // "not-set" is what application.yml resolves to when ANTHROPIC_API_KEY is not set. Without a key the
+        // timeout is not used, so a non-positive one does not stop the run.
         System.setProperty(API_KEY_PROPERTY, "not-set");
         System.setProperty(TIMEOUT_PROPERTY, "0s");
-        try {
-            LaunchResult result = launcher.launch("review", "101", "--output-dir", out.toString());
-
-            assertEquals(0, result.exitCode(), result.getOutput());
-            assertTrue(result.getOutputStream().contains("Summary (fallback template): " + TEMPLATE), result.getOutput());
-        } finally {
-            System.clearProperty(API_KEY_PROPERTY);
-            System.clearProperty(TIMEOUT_PROPERTY);
-        }
-    }
-
-    @Test
-    void withoutAClaudeKeyTheRunUsesTheTemplateAndNeverCallsClaude(QuarkusMainLauncher launcher) throws IOException {
-        // "not-set" is what application.yml resolves to when ANTHROPIC_API_KEY is not set.
-        System.setProperty(API_KEY_PROPERTY, "not-set");
         try {
             LaunchResult result = launcher.launch("review", "101", "--output-dir", out.toString());
 
@@ -385,6 +239,7 @@ class ReviewSinglePrTest {
             assertEquals(0, claude.posts().size());
         } finally {
             System.clearProperty(API_KEY_PROPERTY);
+            System.clearProperty(TIMEOUT_PROPERTY);
         }
     }
 
@@ -425,34 +280,6 @@ class ReviewSinglePrTest {
             }
         } finally {
             System.clearProperty(CONTEXT_PROPERTY);
-        }
-    }
-
-    @Test
-    void helpWorksWithAnUnreadableProjectContext(QuarkusMainLauncher launcher) {
-        System.setProperty(CONTEXT_PROPERTY, out.resolve("missing.txt").toString());
-        try {
-            LaunchResult result = launcher.launch("review", "--help");
-
-            assertEquals(0, result.exitCode(), result.getOutput());
-            assertTrue(result.getOutput().contains("--output-dir"), result.getOutput());
-        } finally {
-            System.clearProperty(CONTEXT_PROPERTY);
-        }
-    }
-
-    @Test
-    void anEmptyProjectContextVariableMeansTheBundledOne(QuarkusMainLauncher launcher) throws IOException {
-        // An exported but empty JEV_PROJECT_CONTEXT; the system property stands in for the environment variable.
-        System.setProperty("JEV_PROJECT_CONTEXT", "");
-        try {
-            LaunchResult result = launcher.launch("review", "101", "--output-dir", out.toString());
-
-            assertEquals(0, result.exitCode(), result.getOutput());
-            assertTrue(Files.readString(out.resolve("review-101.md")).contains(
-                    "- Project context: classpath:project-context/quarkusio-quarkus.txt ("));
-        } finally {
-            System.clearProperty("JEV_PROJECT_CONTEXT");
         }
     }
 

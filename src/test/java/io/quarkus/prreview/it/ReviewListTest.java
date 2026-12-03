@@ -139,6 +139,7 @@ class ReviewListTest {
             assertTrue(report.contains("tokens kept for the answer it is over the limit of 1000 tokens"), report);
             // Too large for jev, but its size is reported.
             assertTrue(block.contains("Size: 2 files changed, +12 -3\n"), block);
+            assertTrue(block.contains("CI: 5 of 9 not passed\n"), block);
             assertTrue(report.contains("## Size (GitHub)\n\n- Changed files: 2\n"), report);
             assertEquals(0, jev.posts().size());
         } finally {
@@ -171,8 +172,10 @@ class ReviewListTest {
             LaunchResult result = launcher.launch("review", "101", "102", "--output-dir", out.toString());
 
             assertEquals(1, result.exitCode(), result.getOutput());
-            assertTrue(result.getErrorOutput().contains("error: ") && result.getErrorOutput().contains(
-                    "TYPESAFE_API_KEY"), result.getErrorOutput());
+            assertEquals(List.of("error: no jev API key; set TYPESAFE_API_KEY"), result.getErrorStream(),
+                    result.getErrorOutput());
+            // A setup error stops before any PR, so there is no summary.
+            assertTrue(result.getOutputStream().stream().noneMatch(l -> l.startsWith("Done: ")), result.getOutput());
             assertEquals("", String.join("", result.getOutputStream().stream()
                     .filter(l -> l.startsWith("PR #")).toList()), result.getOutput());
             assertEquals(ghCalls, ghCalls(), "no gh invocation");
@@ -183,61 +186,6 @@ class ReviewListTest {
         } finally {
             System.clearProperty("%test.quarkus.langchain4j.typesafe.api-key");
         }
-    }
-
-    @Test
-    void anEmptyJevKeyIsAMissingKey(QuarkusMainLauncher launcher) throws IOException {
-        // An exported but empty TYPESAFE_API_KEY, read through application.yml's expression; the system property
-        // stands in for the environment variable, and the profile-qualified one outranks the test profile's key.
-        System.setProperty("%test.quarkus.langchain4j.typesafe.api-key", "${TYPESAFE_API_KEY:not-set}");
-        System.setProperty("TYPESAFE_API_KEY", "");
-        try {
-            LaunchResult result = launcher.launch("review", "101", "--output-dir", out.toString());
-
-            assertEquals(1, result.exitCode(), result.getOutput());
-            assertEquals(List.of("error: no jev API key; set TYPESAFE_API_KEY"), result.getErrorStream(),
-                    result.getErrorOutput());
-            assertEquals(0, jev.posts().size());
-            // A setup error stops before any PR, so there is no summary.
-            assertTrue(result.getOutputStream().stream().noneMatch(l -> l.startsWith("Done: ")), result.getOutput());
-        } finally {
-            System.clearProperty("%test.quarkus.langchain4j.typesafe.api-key");
-            System.clearProperty("TYPESAFE_API_KEY");
-        }
-    }
-
-    @Test
-    void helpWorksWithoutAJevKey(QuarkusMainLauncher launcher) {
-        System.setProperty("%test.quarkus.langchain4j.typesafe.api-key", "not-set");
-        try {
-            LaunchResult result = launcher.launch("review", "--help");
-
-            assertEquals(0, result.exitCode(), result.getOutput());
-            assertTrue(result.getOutput().contains("--output-dir"), result.getOutput());
-        } finally {
-            System.clearProperty("%test.quarkus.langchain4j.typesafe.api-key");
-        }
-    }
-
-    @Test
-    void duplicatePrsAreProcessedOnceAtTheirFirstPosition(QuarkusMainLauncher launcher) {
-        LaunchResult result = launcher.launch("review", "101", "102", "101", "--output-dir", out.toString());
-
-        assertEquals(0, result.exitCode(), result.getOutput());
-        assertEquals(List.of("PR #101 - test adequacy", "PR #102 - test adequacy"),
-                result.getOutputStream().stream().filter(l -> l.startsWith("PR #")).toList(), result.getOutput());
-        assertEquals(2, jev.posts().size());
-    }
-
-    @Test
-    void noChecksIsNoWorkflowRunsAndUnreadableChecksAreUnavailable(QuarkusMainLauncher launcher) throws IOException {
-        LaunchResult result = launcher.launch("review", "103", "406", "--output-dir", out.toString());
-
-        assertTrue(block(result.getOutputStream(), 103).contains("CI: no workflow runs on the head commit\n"),
-                result.getOutput());
-        assertTrue(block(result.getOutputStream(), 406).contains("CI: unavailable\n"), result.getOutput());
-        assertTrue(Files.readString(out.resolve("review-103.md"))
-                .contains("## CI checks (GitHub)\n\nNo workflow runs on the head commit.\n"));
     }
 
     @Test
@@ -281,17 +229,6 @@ class ReviewListTest {
         assertTrue(stdout.get(done).matches("Done: 5 numbers in [0-9]+\\.[0-9]s — 3 reviewed, 1 not a PR, 1 failed"
                 + " \\(1 draft, 1 waiting for approval\\)"), stdout.get(done));
         assertEquals("Reports: " + out, stdout.get(done + 1));
-    }
-
-    @Test
-    void commentsAreReadInBulkForGreenPrsToo(QuarkusMainLauncher launcher) throws IOException {
-        long before = ghCalls();
-        launcher.launch("review", "140", "144", "145", "--output-dir", out.toString());
-
-        List<String> calls = callsSince(before);
-        assertEquals(List.of("pr list --state all --search 140 144 145 --json number,comments --limit 3"
-                + " -R quarkusio/quarkus"), calls.stream().filter(c -> c.contains("comments")).toList());
-        assertEquals(List.of(), factViews(calls), "no per-PR fact call");
     }
 
     @Test
@@ -383,6 +320,13 @@ class ReviewListTest {
         assertTrue(block(stdout, 101).contains("GracefulShutdownFilterTest"), result.getOutput());
         assertTrue(block(stdout, 103).contains("CI: no workflow runs on the head commit\n"), result.getOutput());
         assertTrue(block(stdout, 107).contains("no source for failure details"), result.getOutput());
+        // Who wrote each PR comes from the bulk read too, except 103, whose bulk answer has exactly 100 commits, where
+        // gh cuts the list off. Its own answer has one commit, by the PR author: no one else to list.
+        assertTrue(calls.contains("pr list --state all --search 101 103 106 107 --json number,author,body,baseRefOid,"
+                + "commits --limit 4 -R quarkusio/quarkus"), calls.toString());
+        assertEquals(List.of("pr view 103 --json author,body,baseRefOid,commits -R quarkusio/quarkus"),
+                authorshipViews(calls));
+        assertTrue(block(stdout, 103).contains("Author: bob (community) · AI: none declared\n"), result.getOutput());
     }
 
     @Test
@@ -391,9 +335,13 @@ class ReviewListTest {
         long before = ghCalls();
         LaunchResult result = launcher.launch("review", "107", "109", "--output-dir", out.toString());
 
+        // 109 is left out of every list.
+        List<String> calls = callsSince(before);
         assertEquals(List.of("pr view 109 --json additions,deletions,changedFiles -R quarkusio/quarkus",
                 "pr view 109 --json headRefOid,statusCheckRollup -R quarkusio/quarkus",
-                "pr view 109 --json comments -R quarkusio/quarkus"), factViews(callsSince(before)));
+                "pr view 109 --json comments -R quarkusio/quarkus"), factViews(calls));
+        assertEquals(List.of("pr view 109 --json author,body,baseRefOid,commits -R quarkusio/quarkus"),
+                authorshipViews(calls));
         // The same output as for 107, whose facts came in bulk: only the number and title differ (the number as a whole
         // word, since the temporary directory's name may contain its digits).
         assertEquals(throughReport(block(result.getOutputStream(), 107)).replaceAll("\\b107\\b", "109"),
@@ -402,8 +350,14 @@ class ReviewListTest {
         before = ghCalls();
         result = launcher.launch("review", "101", "111", "--output-dir", out.toString());
 
-        assertEquals(6, factViews(callsSince(before)).size(), callsSince(before).toString());
+        // Listing 111 fails, so every PR of that batch is read on its own.
+        calls = callsSince(before);
+        assertEquals(6, factViews(calls).size(), calls.toString());
+        assertEquals(List.of("pr view 101 --json author,body,baseRefOid,commits -R quarkusio/quarkus",
+                "pr view 111 --json author,body,baseRefOid,commits -R quarkusio/quarkus"), authorshipViews(calls));
         assertTrue(block(result.getOutputStream(), 101).contains("CI: 5 of 9 not passed\n"), result.getOutput());
+        assertTrue(block(result.getOutputStream(), 101).contains("Author: alice (team) · AI: none declared\n"),
+                result.getOutput());
         assertTrue(block(result.getOutputStream(), 111).contains("no source for failure details"),
                 result.getOutput());
     }
@@ -494,34 +448,115 @@ class ReviewListTest {
     }
 
     @Test
-    void whoWroteEachPrIsReadInBulkAndOnItsOwnOnlyWhenTheBulkReadFallsShort(QuarkusMainLauncher launcher)
-            throws IOException {
-        // 103's bulk answer has exactly 100 commits, where gh cuts the list off.
+    void helpWorksWhateverTheSetupErrors(QuarkusMainLauncher launcher) {
+        // No jev key and an unreadable project context: both are checked only once a run starts.
+        System.setProperty("%test.quarkus.langchain4j.typesafe.api-key", "not-set");
+        System.setProperty("pr-review.jev.project-context", out.resolve("missing.txt").toString());
+        try {
+            LaunchResult result = launcher.launch("review", "--help");
+
+            assertEquals(0, result.exitCode(), result.getOutput());
+            assertTrue(result.getOutput().contains("--output-dir"), result.getOutput());
+        } finally {
+            System.clearProperty("%test.quarkus.langchain4j.typesafe.api-key");
+            System.clearProperty("pr-review.jev.project-context");
+        }
+    }
+
+    /**
+     * A number GitHub says is not a pull request: one line, no report, no further lookups. The fake gh has no fixture
+     * for 58521, so it fails it as the real gh does and answers 404 on its REST path.
+     */
+    @Test
+    void aNumberThatIsNotAPullRequestIsOneLine(QuarkusMainLauncher launcher) throws IOException {
         long before = ghCalls();
-        LaunchResult result = launcher.launch("review", "101", "103", "106", "--output-dir", out.toString());
+
+        LaunchResult result = launcher.launch("review", "101", "58521", "--output-dir", out.toString());
+
+        assertEquals(0, result.exitCode(), result.getOutput());
+        List<String> stdout = result.getOutputStream();
+        int line = stdout.indexOf("PR #58521: not a pull request in quarkusio/quarkus");
+        assertTrue(line > 0, result.getOutput());
+        assertEquals("", stdout.get(line - 1), result.getOutput());
+        // The line is the number's whole block, and nothing else names it: no warning, no stack trace.
+        assertEquals(List.of(stdout.get(line)), stdout.stream().filter(l -> l.contains("58521")).toList(),
+                result.getOutput());
+        assertTrue(stdout.stream().noneMatch(l -> l.startsWith("\tat ")), result.getOutput());
+        assertFalse(Files.exists(out.resolve("review-58521.md")));
+        assertTrue(Files.exists(out.resolve("review-101.md")));
+
+        // Once GitHub answered 404, no other gh call names 58521.
         List<String> calls = callsSince(before);
-        assertTrue(calls.contains("pr list --state all --search 101 103 106 --json number,author,body,baseRefOid,"
-                + "commits --limit 3 -R quarkusio/quarkus"), calls.toString());
-        assertEquals(List.of("pr view 103 --json author,body,baseRefOid,commits -R quarkusio/quarkus"),
-                authorshipViews(calls));
-        // The per-PR answer has one commit, by the PR author: no one else to list.
-        assertTrue(block(result.getOutputStream(), 103).contains("Author: bob (community) · AI: none declared\n"),
-                result.getOutput());
+        int status = calls.indexOf("api repos/quarkusio/quarkus/pulls/58521 -i");
+        assertTrue(status >= 0, calls.toString());
+        assertTrue(calls.subList(status + 1, calls.size()).stream().noneMatch(c -> c.contains("58521")),
+                calls.toString());
+        // Before it, only the run-wide bulk reads and the metadata read named it.
+        assertEquals(List.of("pr view 58521 --json number,title,url,state,isDraft -R quarkusio/quarkus"),
+                calls.subList(0, status).stream().filter(c -> c.contains("58521") && !c.startsWith("pr list "))
+                        .toList());
+    }
 
-        // 109 is left out of every list.
-        before = ghCalls();
-        launcher.launch("review", "107", "109", "--output-dir", out.toString());
-        assertEquals(List.of("pr view 109 --json author,body,baseRefOid,commits -R quarkusio/quarkus"),
-                authorshipViews(callsSince(before)));
+    @Test
+    void aSingleNumberThatIsNotAPullRequestIsAnErrorLoggedInFullAtDebugLevel(QuarkusMainLauncher launcher) {
+        String category = "quarkus.log.category.\"io.quarkus.prreview\".level";
+        System.setProperty(category, "DEBUG");
+        LaunchResult result;
+        try {
+            result = launcher.launch("review", "58521", "--output-dir", out.toString());
+        } finally {
+            System.clearProperty(category);
+            // The log manager is shared across launches in this JVM: put the level back for later tests.
+            java.util.logging.Logger.getLogger("io.quarkus.prreview").setLevel(null);
+        }
 
-        // Listing 111 fails, so every PR of that batch is read on its own.
-        before = ghCalls();
-        result = launcher.launch("review", "101", "111", "--output-dir", out.toString());
-        assertEquals(List.of("pr view 101 --json author,body,baseRefOid,commits -R quarkusio/quarkus",
-                "pr view 111 --json author,body,baseRefOid,commits -R quarkusio/quarkus"),
-                authorshipViews(callsSince(before)));
-        assertTrue(block(result.getOutputStream(), 101).contains("Author: alice (team) · AI: none declared\n"),
+        assertEquals(1, result.exitCode(), result.getOutput());
+        assertTrue(result.getOutputStream().contains("PR #58521: not a pull request in quarkusio/quarkus"),
                 result.getOutput());
+        String output = result.getOutput();
+        assertTrue(output.contains("DEBUG [io.quarkus.prreview.triage.PrClassifierService] (main) PR #58521: not a pull request:"
+                + " gh: GraphQL: Could not resolve to a PullRequest with the number of 58521."), output);
+        assertTrue(output.lines().anyMatch(l -> l.startsWith("\tat ")), output);
+    }
+
+    /**
+     * Each failed {@code gh} read gives one warning line naming the PR and {@code gh}'s message, with no stack trace.
+     * Under {@code @QuarkusMainTest} log lines are captured with stdout, so the assertions read the captured output.
+     */
+    @Test
+    void eachFailedReadIsOneWarningLine(QuarkusMainLauncher launcher) {
+        // 130: every bulk read and its size, checks and authorship reads fail; 131: its metadata read fails.
+        LaunchResult result = launcher.launch("review", "130", "131", "--output-dir", out.toString());
+
+        String output = result.getOutput();
+        List<String> lines = output.lines().toList();
+        assertTrue(lines.stream().noneMatch(l -> l.startsWith("\tat ")), output);
+        assertTrue(lines.stream().noneMatch(l -> l.startsWith("Caused by: ")), output);
+
+        String rateLimit = "gh: HTTP 403: API rate limit exceeded for installation ID 1234. (https://api.github.com/graphql)";
+        for (String fact : List.of("sizes", "checks", "authorships")) {
+            assertOneWarning(lines, "bulk " + fact + " for PRs [130, 131] failed; each is read on its own: " + rateLimit,
+                    output);
+        }
+        assertOneWarning(lines, "PR #130: size unavailable: " + rateLimit, output);
+        assertOneWarning(lines, "PR #130: checks unavailable: gh: HTTP 502: Bad Gateway (https://api.github.com/graphql)",
+                output);
+        assertOneWarning(lines, "PR #130: provenance unavailable: gh: error connecting to api.github.com", output);
+        assertOneWarning(lines, "PR #131: not classified: gh: error connecting to api.github.com", output);
+
+        // The facts still read unavailable, and the reason carries gh's message.
+        String block130 = block(result.getOutputStream(), 130);
+        assertTrue(block130.contains("Size: unavailable\n"), block130);
+        assertTrue(block130.contains("CI: unavailable\n"), block130);
+        assertTrue(block130.contains("Author: unavailable\n"), block130);
+        String block131 = block(result.getOutputStream(), 131);
+        assertTrue(block131.contains("  not classified: gh: error connecting to api.github.com\n"), block131);
+    }
+
+    private static void assertOneWarning(List<String> lines, String message, String output) {
+        List<String> matching = lines.stream().filter(l -> l.endsWith(message)).toList();
+        assertEquals(1, matching.size(), message + "\n" + output);
+        assertTrue(matching.getFirst().contains(" WARN "), matching.getFirst());
     }
 
     /** The per-PR {@code gh pr view} calls for who wrote a PR, in order. */

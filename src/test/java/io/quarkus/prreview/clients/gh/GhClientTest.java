@@ -282,7 +282,8 @@ public class GhClientTest {
 
     @Test
     void slowGhTimesOut() throws IOException, InterruptedException {
-        GhException e = assertThrows(GhException.class, () -> client.metadata(99));
+        GhClient impatient = new GhClient(config(FAKE_GH, Duration.ofMillis(200)), JsonMapper.builder().build());
+        GhException e = assertThrows(GhException.class, () -> impatient.metadata(99));
         assertTrue(e.getMessage().contains("timed out after"), e.getMessage());
 
         // gh's own children are killed too: a child holding the output pipes would otherwise outlive the timeout.

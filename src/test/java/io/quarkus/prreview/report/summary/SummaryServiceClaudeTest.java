@@ -2,6 +2,7 @@ package io.quarkus.prreview.report.summary;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.Map;
@@ -86,13 +87,23 @@ class SummaryServiceClaudeTest {
     }
 
     @Test
-    void aTimedOutCallIsNotRetriedInTheBackground() throws InterruptedException {
+    void theTimeoutBoundsTheWholeCallAndTheCallIsNotRetriedInTheBackground() throws InterruptedException {
         claude.delay(Duration.ofSeconds(2));
         Classification classification = SummaryServiceTest.classification();
 
-        assertEquals(FallbackSummary.of(classification).text(), service.summarize(classification).text());
-        // Long enough for a retry to have been sent.
-        Thread.sleep(3000);
+        long start = System.nanoTime();
+        Summary summary = service.summarize(classification);
+        Duration took = Duration.ofNanos(System.nanoTime() - start);
+
+        assertEquals(FallbackSummary.of(classification).text(), summary.text());
+        // The request was sent, so its size is kept; Claude reported no tokens.
+        assertEquals(ClassificationSummarizer.SYSTEM.length() + SummaryService.userMessage(classification).length(),
+                summary.claudeChars());
+        assertNull(summary.claudeTokens());
+        // One 1 s timeout, with room for a slow machine, and the slow answer was not waited for.
+        assertTrue(took.compareTo(Duration.ofMillis(1800)) < 0, "took " + took);
+        // Long enough past the slow answer for a retry to have been received.
+        Thread.sleep(Math.max(0, 3000 - Duration.ofNanos(System.nanoTime() - start).toMillis()));
         assertEquals(1, claude.posts().size());
     }
 
