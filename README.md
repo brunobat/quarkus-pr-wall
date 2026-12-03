@@ -141,7 +141,7 @@ repository build, and other files outside the shipped modules), the extensions t
 `*BuildItem.java` or `*Config.java`, and the PR's `area/*` labels. No other label is sent. Test-only source sets
 (`src/it/`, `src/testFixtures/`) and `tests` module folders count as tests, and `.md`
 or `.adoc` files outside a `src/` folder as docs. A file outside an extension's kind folder (such as
-`extensions/resteasy-reactive/rest/pom.xml`, Quarkus REST) counts for the extension the same PR names through a kind folder, so one
+`extensions/schema-registry/confluent/avro/pom.xml`) counts for the extension the same PR names through a kind folder, so one
 extension is not counted twice. For example:
 
 ```
