@@ -14,7 +14,8 @@ import io.quarkus.prreview.util.PlainText;
  * What the app itself can tell about a PR from its changed-file list and labels, sent to {@code jev} with the diff:
  * the shipped modules touched and their kind, what else is touched, the extensions touched, file-name markers of
  * consumer-facing surfaces, and the {@code area/*} labels. Computed the same way every time; no judgement, score or
- * threshold. Labels other than {@code area/*} are never included.
+ * threshold. Labels other than {@code area/*} are never included. A renamed file counts at its old and its new path.
+ * Every name taken from a path or a label is written on one line, so none can add a line to the block.
  *
  * @param text the block as sent, starting with its heading line and without a trailing line break
  */
@@ -23,7 +24,8 @@ public record Facts(String text) {
     static final String HEADING = "Facts (computed from the changed-file list and the PR's labels):";
 
     /** The order categories of paths that are not shipped are listed in. */
-    static final List<String> NOT_SHIPPED = List.of("tests", "integration-tests", "docs", "ci", "repository-build");
+    static final List<String> NOT_SHIPPED = List.of("tests", "integration-tests", "docs", "ci", "repository-build",
+            "other");
 
     static final String AREA_PREFIX = "area/";
 
@@ -32,17 +34,17 @@ public record Facts(String text) {
         Map<String, Integer> notShipped = new LinkedHashMap<>();
         Set<String> extensions = new LinkedHashSet<>();
         Map<String, Integer> markers = new LinkedHashMap<>();
-        for (ChangedFile file : files) {
-            ModulePath.Place place = ModulePath.of(file.path());
+        for (String path : paths(files)) {
+            ModulePath.Place place = ModulePath.of(path);
             if (!place.shipped()) {
                 notShipped.merge(place.kind(), 1, Integer::sum);
                 continue;
             }
-            modules.putIfAbsent(place.module(), place.kind());
+            modules.putIfAbsent(PlainText.oneLine(place.module()), place.kind());
             if (place.extension() != null) {
-                extensions.add(place.extension());
+                extensions.add(PlainText.oneLine(place.extension()));
             }
-            ModulePath.markers(file.path()).forEach(marker -> markers.merge(marker, 1, Integer::sum));
+            ModulePath.markers(path).forEach(marker -> markers.merge(marker, 1, Integer::sum));
         }
 
         List<String> lines = new ArrayList<>();
@@ -66,5 +68,17 @@ public record Facts(String text) {
                 .distinct().toList();
         lines.add("Area labels: " + (areas.isEmpty() ? "none" : String.join(", ", areas)));
         return new Facts(String.join("\n", lines));
+    }
+
+    /** Every changed path; a renamed file's old path comes before its new one. */
+    private static List<String> paths(List<ChangedFile> files) {
+        List<String> paths = new ArrayList<>();
+        for (ChangedFile file : files) {
+            if (file.kind() == ChangedFile.Kind.RENAMED && file.oldPath() != null) {
+                paths.add(file.oldPath());
+            }
+            paths.add(file.path());
+        }
+        return paths;
     }
 }

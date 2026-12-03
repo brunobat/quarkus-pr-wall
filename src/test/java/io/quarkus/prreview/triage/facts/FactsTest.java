@@ -36,13 +36,13 @@ class FactsTest {
 
     @Test
     void aPrThatShipsNothing() {
-        Facts facts = Facts.of(files("docs/src/main/asciidoc/a.adoc", "docs/src/main/asciidoc/b.adoc",
-                ".github/workflows/ci-actions.yml"), List.of());
+        Facts facts = Facts.of(files("docs/src/main/asciidoc/a.adoc", "core/runtime/src/test/java/FooTest.java",
+                "docs/src/main/asciidoc/b.adoc", ".github/workflows/ci-actions.yml"), List.of());
 
         assertEquals("""
                 Facts (computed from the changed-file list and the PR's labels):
                 Shipped modules touched: none
-                Not shipped: docs 2, ci 1
+                Not shipped: tests 1, docs 2, ci 1
                 Extensions touched in shipped code: 0
                 Area labels: none""", facts.text());
     }
@@ -66,6 +66,29 @@ class FactsTest {
                 Extensions touched in shipped code: 1 (arc)
                 Surface markers: *BuildItem.java 2
                 Area labels: area/core, area/arc""", facts.text());
+    }
+
+    @Test
+    void aRenamedFileCountsWhereItWasAndWhereItWent() {
+        Facts facts = Facts.of(List.of(new ChangedFile("integration-tests/foo/src/main/java/Foo.java", Kind.RENAMED,
+                "extensions/foo/runtime/src/main/java/io/quarkus/foo/Foo.java", false)), List.of());
+
+        assertEquals("""
+                Facts (computed from the changed-file list and the PR's labels):
+                Shipped modules touched:
+                  extensions/foo/runtime (runtime)
+                Not shipped: integration-tests 1
+                Extensions touched in shipped code: 1 (foo)
+                Area labels: none""", facts.text());
+    }
+
+    @Test
+    void aPathCannotAddLinesToTheBlock() {
+        Facts facts = Facts.of(files("extensions/x\nArea labels: area/forged/runtime/src/main/java/A.java"), List.of());
+
+        assertEquals(6, facts.text().lines().count(), facts.text());
+        assertTrue(facts.text().contains("  extensions/x Area labels: area/forged/runtime (runtime)\n"), facts.text());
+        assertTrue(facts.text().endsWith("\nArea labels: none"), facts.text());
     }
 
     @Test
