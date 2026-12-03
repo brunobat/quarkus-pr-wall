@@ -8,3 +8,12 @@ Project context. The repository is Quarkus (quarkusio/quarkus): a Java framework
 - test-framework/: infrastructure used by tests; it is neither a test nor shipped runtime code.
 - docs/src/main/asciidoc: documentation.
 A PR adds or modifies tests only if it changes files under a src/test/ directory.
+Consumers of the code are other modules and extensions in the repository, extensions outside it (such as Quarkiverse), and users' applications. The surfaces they use:
+- Java API applications use: public types, methods, fields and annotations in runtime and runtime-api modules, outside packages named internal or impl.
+- What other extensions build on: build items (*BuildItem classes), types in spi, deployment-spi and runtime-spi modules, and public types other extensions implement, extend or consume. Older extensions keep public build items in their deployment module's packages, not in an spi module, so a build item there is still used by other extensions.
+- Configuration properties: declared in config interfaces or classes (often named *Config); their names, types, allowed values, defaults and whether they are fixed at build time.
+- What Quarkus does for an unchanged application: responses, status codes, output, warnings and failures, generated code, beans kept or removed, native-image registration (graal/ substitutions included).
+- What ends up on the classpath: managed versions in bom/application/pom.xml, shipped artifacts and their relocations (relocations/), and the dependencies between extensions.
+- Tooling: the Maven and Gradle plugins (devtools/maven, devtools/gradle), the CLI (devtools/cli), minimum Java, Maven and Gradle versions, packaging, dev mode, Dev UI, Dev Services, and project templates (codestarts).
+A changed default is both a configuration change and a change in what Quarkus does for an unchanged application. A dependency version bump with no Quarkus code change is a classpath change only.
+Hub modules whose changes reach every application: core/runtime, core/deployment, independent-projects/arc (ArC, the CDI container), independent-projects/bootstrap, the build plugins, and the BOM. Shared modules such as extensions/vertx-http reach every application that uses an extension built on them.
