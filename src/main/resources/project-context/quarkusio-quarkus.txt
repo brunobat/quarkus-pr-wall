@@ -8,9 +8,9 @@ Shipped code:
 - devtools/: the Maven and Gradle plugins, the CLI and the project templates (codestarts). Like the BOM, they reach every application.
 - test-framework/: test infrastructure shipped for users' tests (such as the JUnit extensions); it is neither a test nor runtime code.
 Not shipped:
-- Tests are classes and resources under src/test/ (JUnit 5, @QuarkusTest, QuarkusUnitTest in deployment modules, @QuarkusIntegrationTest). A PR adds or modifies tests only if it changes files under a src/test/ directory.
+- Tests are classes and resources under src/test/ (JUnit 5, @QuarkusTest, QuarkusUnitTest in deployment modules, @QuarkusIntegrationTest). A PR adds or modifies tests only if it changes files under a src/test/ directory or another test-only source set (src/it/, src/functionalTest/, src/integrationTest/, src/testFixtures/), a tests/ module or core/test-extension/.
 - integration-tests/<name>/, and integration-tests/ folders inside extensions: modules that exist only for testing; their src/main/ is the application the tests exercise.
-- docs/src/main/asciidoc: documentation.
+- docs/src/main/asciidoc, and README and other .md or .adoc files outside src/: documentation.
 Changes not tied to one place:
 - Configuration properties, declared in config interfaces or classes (often named *Config): their names, types, allowed values, defaults and whether they are fixed at build time. A changed default is also a change in what Quarkus does for an unchanged application.
 - What Quarkus does for an unchanged application: responses, status codes, output, warnings and failures, generated code, beans kept or removed, native-image registration (graal/ substitutions).

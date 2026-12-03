@@ -20,6 +20,9 @@ class ModulePathTest {
             "extensions/vertx-http/runtime/src/main/java/io/quarkus/vertx/http/runtime/VertxHttpConfig.java, extensions/vertx-http/runtime, runtime, vertx-http",
             "extensions/foo/src/main/java/io/quarkus/foo/runtime/Foo.java, extensions/foo, extension-other, foo",
             "extensions/pom.xml, extensions, extension-other, -",
+            "extensions/resteasy-reactive/rest/pom.xml, extensions/resteasy-reactive/rest, extension-other, resteasy-reactive",
+            "extensions/cache/api/src/main/java/X.java, extensions/cache/api, extension-other, cache",
+            "extensions/foo/runtime/src/main/resources/templates/README.md, extensions/foo/runtime, runtime, foo",
             "core/runtime/src/main/java/X.java, core/runtime, core-runtime, -",
             "core/deployment/src/main/java/X.java, core/deployment, core-deployment, -",
             "core/launcher/pom.xml, core/launcher, core-other, -",
@@ -41,6 +44,13 @@ class ModulePathTest {
             "integration-tests/foo/src/main/java/X.java, integration-tests",
             "extensions/foo/integration-tests/src/main/resources/application.properties, integration-tests",
             "tcks/microprofile-rest-client/pom.xml, tests",
+            "core/test-extension/deployment/src/main/java/X.java, tests",
+            "devtools/gradle/gradle-application-plugin/src/functionalTest/java/XTest.java, tests",
+            "devtools/maven/src/it/projects/foo/pom.xml, tests",
+            "extensions/spring-web/resteasy-classic/tests/src/main/java/X.java, tests",
+            "extensions/vertx-http/README.md, docs",
+            "independent-projects/arc/README.md, docs",
+            ".agents/skills/writing-tests/SKILL.md, docs",
             "jakarta/transform.sh, other",
             ".gitignore, other",
             "LICENSE.txt, other",
@@ -64,8 +74,12 @@ class ModulePathTest {
     void markersComeFromFileNamesInAFixedOrder() {
         assertEquals(List.of("*BuildItem.java"), ModulePath.markers(
                 "extensions/arc/deployment/src/main/java/io/quarkus/arc/deployment/AdditionalBeanBuildItem.java"));
-        assertEquals(List.of("*Config*.java", "internal or impl package"),
-                ModulePath.markers("extensions/foo/runtime/src/main/java/io/quarkus/foo/runtime/impl/FooConfigImpl.java"));
+        assertEquals(List.of("*Config.java", "internal or impl package"),
+                ModulePath.markers("extensions/foo/runtime/src/main/java/io/quarkus/foo/runtime/impl/FooConfig.java"));
+        // Only names ending in Config: a configurator or a helper declares no property.
+        assertEquals(List.of(),
+                ModulePath.markers("extensions/arc/runtime/src/main/java/io/quarkus/arc/ArcConfigurator.java"));
+        assertEquals(List.of(), ModulePath.markers("core/runtime/src/main/java/io/quarkus/runtime/ConfigUtil.java"));
         assertEquals(List.of("META-INF/quarkus-extension.yaml"),
                 ModulePath.markers("extensions/foo/runtime/src/main/resources/META-INF/quarkus-extension.yaml"));
         assertEquals(List.of("bom/application/pom.xml"), ModulePath.markers("bom/application/pom.xml"));

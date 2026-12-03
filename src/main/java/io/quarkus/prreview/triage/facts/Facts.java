@@ -1,6 +1,7 @@
 package io.quarkus.prreview.triage.facts;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,6 +16,9 @@ import io.quarkus.prreview.util.PlainText;
  * the shipped modules touched and their kind, what else is touched, the extensions touched, file-name markers of
  * consumer-facing surfaces, and the {@code area/*} labels. Computed the same way every time; no judgement, score or
  * threshold. Labels other than {@code area/*} are never included. A renamed file counts at its old and its new path.
+ * A path under {@code extensions/} outside any kind directory counts for the extension that another path of the same PR
+ * names through a kind directory, when its directory is that extension's or inside it, so one extension is not counted
+ * twice; otherwise for its first directory.
  * Every name taken from a path or a label is written on one line, so none can add a line to the block.
  *
  * @param text the block as sent, starting with its heading line and without a trailing line break
@@ -34,7 +38,11 @@ public record Facts(String text) {
         Map<String, Integer> notShipped = new LinkedHashMap<>();
         Set<String> extensions = new LinkedHashSet<>();
         Map<String, Integer> markers = new LinkedHashMap<>();
-        for (String path : paths(files)) {
+        List<String> paths = paths(files);
+        List<String> named = paths.stream().map(ModulePath::of)
+                .filter(place -> ModulePath.EXTENSION_KINDS.contains(place.kind())).map(ModulePath.Place::extension)
+                .toList();
+        for (String path : paths) {
             ModulePath.Place place = ModulePath.of(path);
             if (!place.shipped()) {
                 notShipped.merge(place.kind(), 1, Integer::sum);
@@ -42,7 +50,7 @@ public record Facts(String text) {
             }
             modules.putIfAbsent(PlainText.oneLine(place.module()), place.kind());
             if (place.extension() != null) {
-                extensions.add(PlainText.oneLine(place.extension()));
+                extensions.add(PlainText.oneLine(extension(place, named)));
             }
             ModulePath.markers(path).forEach(marker -> markers.merge(marker, 1, Integer::sum));
         }
@@ -68,6 +76,16 @@ public record Facts(String text) {
                 .distinct().toList();
         lines.add("Area labels: " + (areas.isEmpty() ? "none" : String.join(", ", areas)));
         return new Facts(String.join("\n", lines));
+    }
+
+    /** The longest extension named through a kind directory whose directory holds the place, else its own name. */
+    private static String extension(ModulePath.Place place, List<String> named) {
+        if (!place.kind().equals("extension-other")) {
+            return place.extension();
+        }
+        String folder = place.module().substring("extensions/".length());
+        return named.stream().filter(name -> folder.equals(name) || folder.startsWith(name + "/"))
+                .max(Comparator.comparingInt(String::length)).orElse(place.extension());
     }
 
     /** Every changed path; a renamed file's old path comes before its new one. */

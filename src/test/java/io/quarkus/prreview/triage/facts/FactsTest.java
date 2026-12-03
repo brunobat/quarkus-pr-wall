@@ -28,7 +28,7 @@ class FactsTest {
                   extensions/vertx-http/runtime (runtime)
                 Not shipped: tests 1, docs 1
                 Extensions touched in shipped code: 1 (vertx-http)
-                Surface markers: *Config*.java 1
+                Surface markers: *Config.java 1
                 Area labels: area/vertx""", facts.text());
         assertFalse(facts.text().contains("release/"));
         assertFalse(facts.text().contains("triage/"));
@@ -66,6 +66,26 @@ class FactsTest {
                 Extensions touched in shipped code: 1 (arc)
                 Surface markers: *BuildItem.java 2
                 Area labels: area/core, area/arc""", facts.text());
+    }
+
+    /** A file outside a kind directory counts for the extension the PR names through one, so it is counted once. */
+    @Test
+    void aNestedExtensionIsCountedOnce() {
+        Facts facts = Facts.of(files("extensions/resteasy-reactive/rest/pom.xml",
+                "extensions/resteasy-reactive/rest/runtime/src/main/java/X.java",
+                "extensions/cache/api/src/main/java/CacheResult.java",
+                "extensions/cache/runtime/src/main/java/Y.java"), List.of());
+
+        assertEquals("""
+                Facts (computed from the changed-file list and the PR's labels):
+                Shipped modules touched:
+                  extensions/resteasy-reactive/rest (extension-other)
+                  extensions/resteasy-reactive/rest/runtime (runtime)
+                  extensions/cache/api (extension-other)
+                  extensions/cache/runtime (runtime)
+                Not shipped: none
+                Extensions touched in shipped code: 2 (resteasy-reactive/rest, cache)
+                Area labels: none""", facts.text());
     }
 
     @Test

@@ -16,6 +16,10 @@ public final class ModulePath {
     static final Set<String> EXTENSION_KINDS = Set.of("runtime", "runtime-api", "deployment", "deployment-spi", "spi",
             "runtime-spi", "runtime-dev", "codestarts", "cli");
 
+    /** Source sets that hold only tests, besides {@code src/test}: Maven invoker, Gradle functional and fixtures. */
+    static final List<String> TEST_SOURCE_SETS = List.of("/src/test/", "/src/it/", "/src/functionalTest/",
+            "/src/integrationTest/", "/src/testFixtures/");
+
     /**
      * One path's place.
      *
@@ -23,7 +27,9 @@ public final class ModulePath {
      * @param kind the module's kind, or for a path not shipped its category: {@code tests},
      *        {@code integration-tests}, {@code docs}, {@code ci}, {@code repository-build} or {@code other}
      * @param extension the extension's name (the path between {@code extensions/} and its kind directory) when the
-     *        module belongs to one, otherwise {@code null}
+     *        module belongs to one, otherwise {@code null}; for a path under {@code extensions/} outside any kind
+     *        directory, the first directory, which {@link Facts} may replace with an extension the same PR names
+     *        through a kind directory
      */
     public record Place(String module, String kind, String extension) {
 
@@ -41,19 +47,23 @@ public final class ModulePath {
 
     public static Place of(String path) {
         String slashed = "/" + path;
-        if (slashed.contains("/src/test/")) {
+        if (TEST_SOURCE_SETS.stream().anyMatch(slashed::contains)) {
             return Place.notShipped("tests");
         }
         if (slashed.contains("/integration-tests/")) {
             return Place.notShipped("integration-tests");
         }
         List<String> segments = Arrays.asList(path.split("/"));
+        List<String> folders = foldersAboveSrc(segments);
+        if (folders.contains("tests") || path.startsWith("core/test-extension/")) {
+            return Place.notShipped("tests");
+        }
+        if ((path.endsWith(".md") || path.endsWith(".adoc")) && !segments.contains("src")) {
+            return Place.notShipped("docs");
+        }
         String top = segments.get(0);
         boolean atRoot = segments.size() == 1;
         if (atRoot) {
-            if (top.endsWith(".md") || top.endsWith(".adoc")) {
-                return Place.notShipped("docs");
-            }
             if (top.startsWith("mvnw") || top.equals("pom.xml")) {
                 return Place.notShipped("repository-build");
             }
@@ -88,9 +98,17 @@ public final class ModulePath {
                 return new Place("extensions/" + name + "/" + segment, segment, name);
             }
         }
-        String name = segments.size() > 2 ? segments.get(1) : null;
-        return name == null ? new Place("extensions", "extension-other", null)
-                : new Place("extensions/" + name, "extension-other", name);
+        if (segments.size() <= 2) {
+            return new Place("extensions", "extension-other", null);
+        }
+        String module = String.join("/", foldersAboveSrc(segments));
+        return new Place(module, "extension-other", segments.get(1));
+    }
+
+    /** The directories of a path down to, not including, its first {@code src} directory or its file name. */
+    private static List<String> foldersAboveSrc(List<String> segments) {
+        int end = segments.indexOf("src");
+        return segments.subList(0, end < 0 ? segments.size() - 1 : end);
     }
 
     private static Place core(List<String> segments) {
@@ -122,8 +140,8 @@ public final class ModulePath {
         if (file.endsWith("BuildItem.java")) {
             found.add("*BuildItem.java");
         }
-        if (file.endsWith(".java") && file.contains("Config")) {
-            found.add("*Config*.java");
+        if (file.endsWith("Config.java")) {
+            found.add("*Config.java");
         }
         if (path.endsWith("META-INF/quarkus-extension.yaml")) {
             found.add("META-INF/quarkus-extension.yaml");
