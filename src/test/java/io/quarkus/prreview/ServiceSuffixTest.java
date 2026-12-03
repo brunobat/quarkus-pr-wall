@@ -29,9 +29,9 @@ class ServiceSuffixTest {
         }
 
         assertEquals(List.of(), beans.stream().filter(n -> !n.endsWith("Service")).toList());
-        assertEquals(List.of("AiService", "CiService", "GitHubFactsService", "LoginMemoService", "PrClassifierService",
-                "ProjectContextService", "ProvenanceService", "SizeService", "SummaryService", "TestAdequacyService",
-                "WhoService"), beans);
+        assertEquals(List.of("AiService", "BlastRadiusService", "CiService", "GitHubFactsService", "LoginMemoService",
+                "PrClassifierService", "ProjectContextService", "ProvenanceService", "SizeService", "SummaryService",
+                "TestAdequacyService", "WhoService"), beans);
     }
 
     private static boolean applicationScoped(Path file) {
