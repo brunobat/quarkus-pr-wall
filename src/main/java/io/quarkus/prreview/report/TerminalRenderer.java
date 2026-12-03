@@ -22,12 +22,13 @@ import io.quarkus.prreview.util.PlainText;
  * The terminal block for one PR, classified or not:
  *
  * <pre>
- * PR #57720 - test adequacy
- *   behaviour 0.88  tests-changed 0.08  reach: none 0.83  assert: nothing-executed 0.88
+ * PR #57720 - blast radius, test adequacy
+ *   blast radius: api 0.04  spi 0.03  config 0.12  observable-behaviour 0.71  dependencies 0.02  tooling 0.05  radius: every-application 0.64
+ *   test adequacy: behaviour 0.88  tests-changed 0.08  reach: none 0.83  assert: nothing-executed 0.88
  * Summary (Claude): ...
  * Report: reports/review-57720.md
  *
- * PR #57715 - test adequacy
+ * PR #57715 - blast radius, test adequacy
  *   not classified: jev: ...
  * Report: not written: ...
  * </pre>
@@ -159,17 +160,19 @@ public final class TerminalRenderer {
     }
 
     private static String classified(Classification classification, Summary summary) {
-        List<String> answers = new ArrayList<>();
+        StringBuilder lines = new StringBuilder();
         for (CheckResult check : classification.checks()) {
+            List<String> answers = new ArrayList<>();
             for (QuestionResult question : check.questions()) {
                 answers.add(switch (question.answer()) {
                     case QuestionResult.YesNo yesNo -> question.label() + " " + AnswerFormat.shortAnswer(yesNo);
                     case QuestionResult.Choice choice -> question.label() + ": " + AnswerFormat.shortAnswer(choice);
                 });
             }
+            lines.append("  ").append(checkName(check.checkId())).append(": ").append(String.join("  ", answers))
+                    .append("\n");
         }
-        return "  " + String.join("  ", answers) + "\n"
-                + "Summary (" + summary.shortSource() + "): " + PlainText.oneLine(summary.text()) + "\n";
+        return lines + "Summary (" + summary.shortSource() + "): " + PlainText.oneLine(summary.text()) + "\n";
     }
 
     /** The PR line; a draft's carries its state, so it stands out in a list. */
@@ -179,7 +182,12 @@ public final class TerminalRenderer {
     }
 
     private static String header(int number, List<String> checkIds, String state) {
-        String checks = String.join(", ", checkIds.stream().map(id -> id.replace('-', ' ')).toList());
+        String checks = String.join(", ", checkIds.stream().map(TerminalRenderer::checkName).toList());
         return "PR #" + number + " - " + checks + state + "\n";
+    }
+
+    /** A check's id as people read it: {@code test-adequacy} is {@code test adequacy}. */
+    private static String checkName(String checkId) {
+        return checkId.replace('-', ' ');
     }
 }

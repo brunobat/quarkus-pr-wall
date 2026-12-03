@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
+import io.quarkus.prreview.classification.checks.BlastRadiusService;
 import io.quarkus.prreview.classification.jev.model.Classification;
 import io.quarkus.prreview.it.support.ClaudeWireMock;
 import io.quarkus.prreview.it.support.FakeGh;
@@ -31,8 +32,9 @@ import io.quarkus.test.junit.main.QuarkusMainTest;
 @WithTestResource(FakeGh.class)
 class ReviewSinglePrTest {
 
-    static final String TEMPLATE = "jev classification: behaviour 0.88; tests-changed 0.08; reach none 0.83;"
-            + " assert nothing-executed 0.88.";
+    static final String TEMPLATE = "jev classification: api 0.04; spi 0.03; config 0.12; observable-behaviour 0.71;"
+            + " dependencies 0.02; tooling 0.05; radius every-application 0.64; behaviour 0.88; tests-changed 0.08;"
+            + " reach none 0.83; assert nothing-executed 0.88.";
     static final String TIMEOUT_PROPERTY = "quarkus.langchain4j.anthropic.timeout";
     /** Profile-qualified, so it outranks the test profile's key in {@code application.yml}. */
     static final String API_KEY_PROPERTY = "%test.quarkus.langchain4j.anthropic.api-key";
@@ -92,9 +94,11 @@ class ReviewSinglePrTest {
         assertEquals(0, result.exitCode(), result.getErrorOutput());
         Path report = out.resolve("review-101.md");
         List<String> stdout = result.getOutputStream();
-        assertTrue(stdout.contains("PR #101 - test adequacy"), result.getOutput());
-        assertTrue(stdout.contains("  behaviour 0.88  tests-changed 0.08  reach: none 0.83  assert: nothing-executed 0.88"),
-                result.getOutput());
+        assertTrue(stdout.contains("PR #101 - blast radius, test adequacy"), result.getOutput());
+        assertTrue(stdout.contains("  blast radius: api 0.04  spi 0.03  config 0.12  observable-behaviour 0.71"
+                + "  dependencies 0.02  tooling 0.05  radius: every-application 0.64"), result.getOutput());
+        assertTrue(stdout.contains("  test adequacy: behaviour 0.88  tests-changed 0.08  reach: none 0.83"
+                + "  assert: nothing-executed 0.88"), result.getOutput());
         assertTrue(stdout.contains("Summary (Claude): " + ClaudeWireMock.SUMMARY), result.getOutput());
         assertTrue(stdout.contains("Report: " + report), result.getOutput());
         // The report names the commit CI was read for; the terminal does not.
@@ -122,8 +126,16 @@ class ReviewSinglePrTest {
         String context = Files.readString(BUNDLED_CONTEXT).strip();
         assertTrue(posts.getFirst().getBodyAsString().contains(jsonString(context + "\n\nChanged files:\n")),
                 posts.getFirst().getBodyAsString());
-        // Between the changed files and the diff, the facts the app read from paths and labels: only area/* labels.
         String body = posts.getFirst().getBodyAsString();
+        // Every check's questions in the one call, in check-id order.
+        List<String> ids = List.of("blast-radius.api", "blast-radius.spi", "blast-radius.config",
+                "blast-radius.observable-behaviour", "blast-radius.dependencies", "blast-radius.tooling",
+                "blast-radius.radius", "test-adequacy.behaviour", "test-adequacy.tests-changed", "test-adequacy.reach",
+                "test-adequacy.assert");
+        List<Integer> at = ids.stream().map(id -> body.indexOf("\"" + id + "\"")).toList();
+        assertFalse(at.contains(-1), at + " " + body);
+        assertEquals(at.stream().sorted().toList(), at, body);
+        // Between the changed files and the diff, the facts the app read from paths and labels: only area/* labels.
         assertTrue(body.contains(jsonString("""
                 (modified)
 
@@ -143,6 +155,9 @@ class ReviewSinglePrTest {
         assertTrue(markdown.contains("- jev tokens: 1234 input, 56 output"), markdown);
         assertTrue(markdown.contains("| behaviour | Does this PR change the runtime behaviour of the software? | 0.88 |"),
                 markdown);
+        assertTrue(markdown.contains("| observable-behaviour | " + BlastRadiusService.OBSERVABLE_BEHAVIOUR.text()
+                + " | 0.71 |"), markdown);
+        assertTrue(markdown.contains("\n### radius\n"), markdown);
         try (var files = Files.list(out)) {
             assertEquals(List.of(report), files.toList(), "no temporary file is left");
         }

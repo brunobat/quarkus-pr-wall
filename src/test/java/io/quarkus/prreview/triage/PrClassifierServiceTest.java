@@ -21,6 +21,7 @@ import dev.langchain4j.model.decision.response.DecisionResponse;
 import dev.langchain4j.model.decision.response.YesNoAnswer;
 import dev.langchain4j.model.output.TokenUsage;
 import dev.langchain4j.service.Result;
+import io.quarkus.prreview.classification.jev.model.CheckResult;
 import io.quarkus.prreview.classification.jev.model.Classification;
 import io.quarkus.prreview.classification.jev.model.JevResult;
 import io.quarkus.prreview.classification.jev.model.QuestionResult;
@@ -49,6 +50,14 @@ class PrClassifierServiceTest {
         when(model.decide(any(DecisionRequest.class))).thenReturn(DecisionResponse.builder()
                 .modelName("jev-test")
                 .tokenUsage(new TokenUsage(10, 2))
+                .answer("blast-radius.api", YesNoAnswer.of(0.1))
+                .answer("blast-radius.spi", YesNoAnswer.of(0.2))
+                .answer("blast-radius.config", YesNoAnswer.of(0.3))
+                .answer("blast-radius.observable-behaviour", YesNoAnswer.of(0.4))
+                .answer("blast-radius.dependencies", YesNoAnswer.of(0.5))
+                .answer("blast-radius.tooling", YesNoAnswer.of(0.6))
+                .answer("blast-radius.radius", ChoiceAnswer.builder().value("one-extension")
+                        .probability("one-extension", 0.55).probability("undetermined", 0.45).build())
                 .answer("test-adequacy.behaviour", YesNoAnswer.of(0.4999))
                 .answer("test-adequacy.tests-changed", YesNoAnswer.of(0.9))
                 .answer("test-adequacy.reach", ChoiceAnswer.builder().value("undetermined")
@@ -68,11 +77,18 @@ class PrClassifierServiceTest {
 
         ArgumentCaptor<DecisionRequest> sent = ArgumentCaptor.forClass(DecisionRequest.class);
         verify(model, times(1)).decide(sent.capture());
-        assertEquals(List.of("test-adequacy.behaviour", "test-adequacy.tests-changed", "test-adequacy.reach",
+        assertEquals(List.of("blast-radius.api", "blast-radius.spi", "blast-radius.config",
+                "blast-radius.observable-behaviour", "blast-radius.dependencies", "blast-radius.tooling",
+                "blast-radius.radius", "test-adequacy.behaviour", "test-adequacy.tests-changed", "test-adequacy.reach",
                 "test-adequacy.assert"), List.copyOf(sent.getValue().questions().keySet()));
         assertEquals("jev-latest", sent.getValue().modelName());
 
-        List<QuestionResult> answers = classification.checks().getFirst().questions();
+        assertEquals(List.of("blast-radius", "test-adequacy"),
+                classification.checks().stream().map(CheckResult::checkId).toList());
+        List<QuestionResult> radius = classification.checks().getFirst().questions();
+        assertEquals(new QuestionResult.YesNo(0.4), radius.get(3).answer());
+        assertEquals("one-extension", ((QuestionResult.Choice) radius.get(6).answer()).value());
+        List<QuestionResult> answers = classification.checks().get(1).questions();
         assertEquals(new QuestionResult.YesNo(0.4999), answers.get(0).answer());
         assertEquals(new QuestionResult.YesNo(0.9), answers.get(1).answer());
         QuestionResult.Choice reach = (QuestionResult.Choice) answers.get(2).answer();

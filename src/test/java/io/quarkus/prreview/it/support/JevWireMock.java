@@ -27,6 +27,15 @@ public final class JevWireMock implements AutoCloseable {
     static final String ANSWERS = """
             {"model": "jev-test",
              "answers": {
+               "blast-radius.api": {"type": "noul", "noul": 0.04},
+               "blast-radius.spi": {"type": "noul", "noul": 0.03},
+               "blast-radius.config": {"type": "noul", "noul": 0.12},
+               "blast-radius.observable-behaviour": {"type": "noul", "noul": 0.71},
+               "blast-radius.dependencies": {"type": "noul", "noul": 0.02},
+               "blast-radius.tooling": {"type": "noul", "noul": 0.05},
+               "blast-radius.radius": {"type": "choice", "choice": "every-application",
+                 "probabilities": {"every-application": 0.64, "several-extensions": 0.21, "one-extension": 0.08,
+                   "none": 0.04, "undetermined": 0.03}},
                "test-adequacy.behaviour": {"type": "noul", "noul": 0.88},
                "test-adequacy.tests-changed": {"type": "noul", "noul": 0.08},
                "test-adequacy.reach": {"type": "choice", "choice": "none",

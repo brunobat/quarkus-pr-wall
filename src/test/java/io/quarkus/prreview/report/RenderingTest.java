@@ -97,7 +97,7 @@ class RenderingTest {
 
         assertEquals("""
                 PR #57720 - test adequacy
-                  behaviour 0.88  tests-changed 0.12  reach: none 0.83  assert: nothing-executed 0.77
+                  test adequacy: behaviour 0.88  tests-changed 0.12  reach: none 0.83  assert: nothing-executed 0.77
                 Summary (Claude): Runtime behaviour changes; no tests were changed.
                 Size: unavailable
                 CI: unavailable
