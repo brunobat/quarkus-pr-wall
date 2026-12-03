@@ -21,7 +21,7 @@ public final class ModulePath {
      *
      * @param module the module the path belongs to, or {@code null} when it is not shipped
      * @param kind the module's kind, or for a path not shipped its category: {@code tests},
-     *        {@code integration-tests}, {@code docs}, {@code ci} or {@code repository-build}
+     *        {@code integration-tests}, {@code docs}, {@code ci}, {@code repository-build} or {@code other}
      * @param extension the extension's name (the path between {@code extensions/} and its kind directory) when the
      *        module belongs to one, otherwise {@code null}
      */
@@ -40,8 +40,12 @@ public final class ModulePath {
     }
 
     public static Place of(String path) {
-        if (("/" + path).contains("/src/test/")) {
+        String slashed = "/" + path;
+        if (slashed.contains("/src/test/")) {
             return Place.notShipped("tests");
+        }
+        if (slashed.contains("/integration-tests/")) {
+            return Place.notShipped("integration-tests");
         }
         List<String> segments = Arrays.asList(path.split("/"));
         String top = segments.get(0);
@@ -53,7 +57,7 @@ public final class ModulePath {
             if (top.startsWith("mvnw") || top.equals("pom.xml")) {
                 return Place.notShipped("repository-build");
             }
-            return new Place(top, "other", null);
+            return Place.notShipped("other");
         }
         return switch (top) {
             case "extensions" -> extension(segments);
@@ -63,11 +67,12 @@ public final class ModulePath {
             case "build-parent" -> new Place("build-parent", "build-parent", null);
             case "devtools" -> new Place(twoLevels(segments), "devtools", null);
             case "test-framework" -> new Place(twoLevels(segments), "test-framework", null);
-            case "integration-tests" -> Place.notShipped("integration-tests");
+            case "relocations" -> new Place(twoLevels(segments), "relocations", null);
+            case "tcks" -> Place.notShipped("tests");
             case "docs", "adr" -> Place.notShipped("docs");
             case ".github" -> Place.notShipped("ci");
             case ".mvn" -> Place.notShipped("repository-build");
-            default -> new Place(top, "other", null);
+            default -> Place.notShipped("other");
         };
     }
 

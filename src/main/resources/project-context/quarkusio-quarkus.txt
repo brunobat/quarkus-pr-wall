@@ -6,10 +6,10 @@ Shipped code:
 - core/ and independent-projects/ (ArC, the CDI container; bootstrap; Qute; RESTEasy Reactive): the framework core. Changes to core/runtime, core/deployment, ArC or bootstrap reach every application; a shared extension such as vertx-http reaches every application using an extension built on it.
 - bom/application/pom.xml: the managed versions of the libraries shipped to users; relocations/ points moved artifacts to their new place. A version upgrade changes what is on the classpath and can change runtime behaviour; with no Quarkus code change, it is a classpath change only.
 - devtools/: the Maven and Gradle plugins, the CLI and the project templates (codestarts). Like the BOM, they reach every application.
+- test-framework/: test infrastructure shipped for users' tests (such as the JUnit extensions); it is neither a test nor runtime code.
 Not shipped:
 - Tests are classes and resources under src/test/ (JUnit 5, @QuarkusTest, QuarkusUnitTest in deployment modules, @QuarkusIntegrationTest). A PR adds or modifies tests only if it changes files under a src/test/ directory.
-- integration-tests/<name>/: modules that exist only for testing; their src/main/ is the application the tests exercise.
-- test-framework/: infrastructure used by tests; it is neither a test nor shipped runtime code.
+- integration-tests/<name>/, and integration-tests/ folders inside extensions: modules that exist only for testing; their src/main/ is the application the tests exercise.
 - docs/src/main/asciidoc: documentation.
 Changes not tied to one place:
 - Configuration properties, declared in config interfaces or classes (often named *Config): their names, types, allowed values, defaults and whether they are fixed at build time. A changed default is also a change in what Quarkus does for an unchanged application.

@@ -28,8 +28,7 @@ class ModulePathTest {
             "build-parent/pom.xml, build-parent, build-parent, -",
             "devtools/cli/src/main/java/X.java, devtools/cli, devtools, -",
             "test-framework/junit5/src/main/java/X.java, test-framework/junit5, test-framework, -",
-            "jakarta/transform.sh, jakarta, other, -",
-            "jbang-catalog.json, jbang-catalog.json, other, -",
+            "relocations/quarkus-foo/pom.xml, relocations/quarkus-foo, relocations, -",
     })
     void shippedPathsMapToTheirModuleAndKind(String path, String module, String kind, String extension) {
         assertEquals(new Place(module, kind, extension), ModulePath.of(path));
@@ -40,6 +39,11 @@ class ModulePathTest {
             "extensions/vertx-http/runtime/src/test/java/XTest.java, tests",
             "core/deployment/src/test/resources/application.properties, tests",
             "integration-tests/foo/src/main/java/X.java, integration-tests",
+            "extensions/foo/integration-tests/src/main/resources/application.properties, integration-tests",
+            "tcks/microprofile-rest-client/pom.xml, tests",
+            "jakarta/transform.sh, other",
+            ".gitignore, other",
+            "LICENSE.txt, other",
             "docs/src/main/asciidoc/http-reference.adoc, docs",
             "adr/0009-extension-structure.adoc, docs",
             "README.md, docs",
