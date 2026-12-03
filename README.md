@@ -139,9 +139,9 @@ the shipped modules touched and their kind (from the path: `extensions/<name>/ru
 `core/<m>`, `bom/<m>`, `devtools/<m>`, ...), what else is touched (tests, integration tests, docs, CI,
 repository build, and other files outside the shipped modules), the extensions touched, file-name markers such as
 `*BuildItem.java` or `*Config.java`, and the PR's `area/*` labels. No other label is sent. Test-only source sets
-(`src/it/`, `src/functionalTest/`, ...), `tests` module folders and `core/test-extension` count as tests, and `.md`
+(`src/it/`, `src/testFixtures/`) and `tests` module folders count as tests, and `.md`
 or `.adoc` files outside a `src/` folder as docs. A file outside an extension's kind folder (such as
-`extensions/<group>/<name>/pom.xml`) counts for the extension the same PR names through a kind folder, so one
+`extensions/resteasy-reactive/rest/pom.xml`, Quarkus REST) counts for the extension the same PR names through a kind folder, so one
 extension is not counted twice. For example:
 
 ```

@@ -16,9 +16,8 @@ public final class ModulePath {
     static final Set<String> EXTENSION_KINDS = Set.of("runtime", "runtime-api", "deployment", "deployment-spi", "spi",
             "runtime-spi", "runtime-dev", "codestarts", "cli");
 
-    /** Source sets that hold only tests, besides {@code src/test}: Maven invoker, Gradle functional and fixtures. */
-    static final List<String> TEST_SOURCE_SETS = List.of("/src/test/", "/src/it/", "/src/functionalTest/",
-            "/src/integrationTest/", "/src/testFixtures/");
+    /** Source sets that hold only tests in Quarkus 4: {@code src/test}, Maven invoker tests and Gradle test fixtures. */
+    static final List<String> TEST_SOURCE_SETS = List.of("/src/test/", "/src/it/", "/src/testFixtures/");
 
     /**
      * One path's place.
@@ -55,7 +54,7 @@ public final class ModulePath {
         }
         List<String> segments = Arrays.asList(path.split("/"));
         List<String> folders = foldersAboveSrc(segments);
-        if (folders.contains("tests") || path.startsWith("core/test-extension/")) {
+        if (folders.contains("tests")) {
             return Place.notShipped("tests");
         }
         if ((path.endsWith(".md") || path.endsWith(".adoc")) && !segments.contains("src")) {
