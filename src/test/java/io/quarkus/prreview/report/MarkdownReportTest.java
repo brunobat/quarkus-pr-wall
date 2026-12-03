@@ -63,6 +63,13 @@ class MarkdownReportTest {
         assertEquals("```` ```x ````", MarkdownReport.code("```x"));
     }
 
+    @Test
+    void fencedBlocksOutlastAnyBacktickRunInTheText() {
+        assertEquals("```\na\nb\n```\n", MarkdownReport.fenced("a\nb"));
+        assertEquals("````\n```\n````\n", MarkdownReport.fenced("```"));
+        assertEquals("``````\nx `````y\n``````\n", MarkdownReport.fenced("x `````y"));
+    }
+
     static final String SHA = "ba9690af0e8bdc5d1c0f7a6c2b6b1e7d3c9a4f21";
     static final PullRequest PR = new PullRequest(7, "Title", "https://github.com/q/q/pull/7", "OPEN", true, "");
 

@@ -214,7 +214,7 @@ class RenderingTest {
         assertEquals(List.of("# PR #57720: Fix | pipes ## Injected | a | b |", "## Size (GitHub)", "## CI checks (GitHub)",
                 "## Provenance (GitHub)",
                 "## Classification", "### reach", "### assert",
-                "## Summary", "## Changed files", "## Run"),
+                "## Summary", "## Changed files", "## Facts sent to jev", "## Run"),
                 report.lines().filter(l -> l.startsWith("#")).toList());
         // Every table row has exactly its columns: a '|' from text is escaped.
         report.lines().filter(l -> l.startsWith("| ")).forEach(
@@ -229,8 +229,8 @@ class RenderingTest {
         for (String text : List.of("# Heading", "```", "> quote", "- item", "1. item", "| a | b |", "~~~")) {
             String report = MarkdownReport.render(TestOutcomes.answered(c, new Summary(text + "\n## Run\nmore", "m")));
 
-            // Every line of the report starts with the renderer's own text.
-            report.lines().filter(l -> !l.isEmpty()).forEach(l -> assertTrue(
+            // Every line of the report starts with the renderer's own text, outside the fenced facts block.
+            withoutFacts(report).lines().filter(l -> !l.isEmpty()).forEach(l -> assertTrue(
                     l.startsWith("#") || l.startsWith("Link: ") || l.startsWith("|") || l.startsWith("Question: ")
                             || l.startsWith("jev's choice: ") || l.startsWith("**") || l.startsWith("- ")
                             || l.equals("unavailable"),
@@ -241,6 +241,43 @@ class RenderingTest {
         // GitHub text on the link line follows the fixed label too.
         String report = MarkdownReport.render(TestOutcomes.answered(c, new Summary("x", "m")));
         assertTrue(report.contains("Link: > quote · State: - list\n"), report);
+    }
+
+    /** The report with the fenced facts block, the one part shown line by line as sent, left out. */
+    static String withoutFacts(String report) {
+        int start = report.indexOf("\n## Facts sent to jev\n");
+        return start < 0 ? report : report.substring(0, start) + report.substring(report.indexOf("\n## Run\n", start));
+    }
+
+    @Test
+    void theFactsSentToJevAreShownAsSentBeforeTheRun() {
+        Classification c = sample(0.88, "none", probs("none", 0.83));
+
+        String report = MarkdownReport.render(TestOutcomes.answered(c, CLAUDE));
+
+        assertTrue(report.contains("\n## Facts sent to jev\n\n```\n" + c.pr().facts().text() + "\n```\n\n## Run\n"),
+                report);
+        assertFalse(MarkdownReport.render(notAnswered(null, "jev: x", "x")).contains("Facts sent to jev"));
+    }
+
+    @Test
+    void labelsAndPathsCannotChangeTheReportsStructure() {
+        PullRequest pr = new PullRequest(57720, "t", "https://github.com/quarkusio/quarkus/pull/57720", "OPEN", false, "",
+                List.of("area/a | b", "area/<!-- hide", "area/x\n## Run", "area/````y"));
+        List<ChangedFile> files = List.of(
+                new ChangedFile("core/runtime/src/main/java/a```b.java", ChangedFile.Kind.MODIFIED, null, false));
+        Classification c = new Classification(new PrContext(pr, files), sample(0.5, "none", probs("none", 0.5)).checks(),
+                "jev", null, 1, 1, 2, CONTEXT);
+
+        String report = MarkdownReport.render(TestOutcomes.answered(c, CLAUDE));
+
+        // The facts block is fenced by more backticks than any run in it, so nothing inside can close it.
+        assertTrue(report.contains("\n## Facts sent to jev\n\n`````\n" + c.pr().facts().text() + "\n`````\n\n## Run\n"),
+                report);
+        assertTrue(c.pr().facts().text().contains("Area labels: area/a | b, area/<!-- hide, area/x ## Run, area/````y"),
+                c.pr().facts().text());
+        assertEquals(List.of("## Classification", "## Summary", "## Changed files", "## Facts sent to jev", "## Run"),
+                report.lines().filter(l -> l.startsWith("## ")).filter(l -> !l.endsWith("(GitHub)")).toList());
     }
 
     @Test

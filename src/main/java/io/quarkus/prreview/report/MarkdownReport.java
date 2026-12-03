@@ -26,12 +26,14 @@ import io.quarkus.prreview.triage.model.PullRequest;
 import io.quarkus.prreview.util.PlainText;
 
 /**
- * The markdown report for one PR. Classified: title, Classification, Summary, Changed files, Run, with probabilities
- * written as returned. Not classified: title, Not classified (reason and message), Run with the values known by
- * then; no probabilities and no summary. Text from GitHub, {@code jev} or Claude never starts a line: it follows a fixed label on its
- * line, is kept on that one line, is escaped in table cells, and has {@code &} and {@code <} escaped outside code
- * spans (GitHub shows code spans literally), so it cannot add headings, quotes, lists, code blocks, rows, sections
- * or HTML (such as a comment that hides the rest of the report).
+ * The markdown report for one PR. Classified: title, Classification, Summary, Changed files, Facts sent to jev, Run,
+ * with probabilities written as returned. Not classified: title, Not classified (reason and message), Run with the
+ * values known by then; no probabilities and no summary. Text from GitHub, {@code jev} or Claude never starts a line:
+ * it follows a fixed label on its line, is kept on that one line, is escaped in table cells, and has {@code &} and
+ * {@code <} escaped outside code spans (GitHub shows code spans literally), so it cannot add headings, quotes, lists,
+ * code blocks, rows, sections or HTML (such as a comment that hides the rest of the report). The one exception is the
+ * facts block sent to {@code jev}: it is shown as sent, line by line, inside a fenced code block no line of it can
+ * close.
  */
 public final class MarkdownReport {
 
@@ -199,6 +201,8 @@ public final class MarkdownReport {
         for (ChangedFile file : classification.pr().changedFiles()) {
             md.append(file.listLine(MarkdownReport::code, MarkdownReport::inline)).append("\n");
         }
+
+        md.append("\n## Facts sent to jev\n\n").append(fenced(classification.pr().facts().text()));
 
         md.append("\n## Run\n\n");
         md.append("- jev model: ").append(classification.jevModel() == null ? "not reported"
@@ -375,6 +379,23 @@ public final class MarkdownReport {
      */
     private static String escapePipes(String text) {
         return PIPE.matcher(text).replaceAll(m -> Matcher.quoteReplacement(m.group(1).repeat(2) + "\\|"));
+    }
+
+    /**
+     * {@code text} as a fenced code block, shown exactly as written: its fence is longer than any run of backticks in
+     * the text (and at least three), so no line of the text can close it, and GitHub acts on nothing inside it.
+     */
+    static String fenced(String text) {
+        int longest = 0;
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) == '`') {
+                int run = backtickRun(text, i);
+                longest = Math.max(longest, run);
+                i += run - 1;
+            }
+        }
+        String fence = "`".repeat(Math.max(3, longest + 1));
+        return fence + "\n" + text + "\n" + fence + "\n";
     }
 
     /**
