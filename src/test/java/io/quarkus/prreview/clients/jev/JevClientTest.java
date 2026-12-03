@@ -102,6 +102,28 @@ class JevClientTest {
     }
 
     @Test
+    void theFactsCountTowardTheLimit() {
+        String diff = "diff --git a/a.java b/a.java\n--- a/a.java\n+++ b/a.java\n@@ -1 +1 @@\n-x\n+y\n";
+        PrContext bare = new PrContext(new PullRequest(1, "t", "u", "OPEN", false, diff), DiffFiles.parse(diff));
+        PrContext labelled = new PrContext(new PullRequest(1, "t", "u", "OPEN", false, diff,
+                List.of("area/core", "area/arc", "area/vertx")), DiffFiles.parse(diff));
+        DecisionRequest small = JevSubmission.of(bare, CONTEXT, List.of(new TestAdequacyService())).toDecisionRequest();
+        DecisionRequest larger = JevSubmission.of(labelled, CONTEXT, List.of(new TestAdequacyService()))
+                .toDecisionRequest();
+        DecisionModel model = mock(DecisionModel.class);
+        when(model.decide(any(DecisionRequest.class)))
+                .thenReturn(DecisionResponse.builder().answer("c.q", YesNoAnswer.of(0.5)).build());
+        JevClient client = new JevClient(model,
+                config(SubmissionSize.estimatedTokens(sizeWithModel(small, "jev-latest")) + ReviewConfig.Jev.ANSWER_TOKENS),
+                "jev-latest", "test-key");
+
+        client.decide(small);
+        JevException e = assertThrows(JevException.class, () -> client.decide(larger));
+
+        assertTrue(e.estimatedTokens() + ReviewConfig.Jev.ANSWER_TOKENS > e.limit(), e.getMessage());
+    }
+
+    @Test
     void everyChecksQuestionsCountTowardTheLimit() {
         String diff = "diff --git a/a.java b/a.java\n--- a/a.java\n+++ b/a.java\n@@ -1 +1 @@\n-x\n+y\n";
         PrContext pr = new PrContext(new PullRequest(1, "t", "u", "OPEN", false, diff), DiffFiles.parse(diff));
